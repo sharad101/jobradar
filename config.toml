@@ -1,0 +1,42 @@
+# The board name is the last part of an employer's job board address, e.g.
+# job-boards.greenhouse.io/gitlab, jobs.lever.co/veeva, jobs.ashbyhq.com/notion
+[employers]
+greenhouse = [
+  "affirm", "carvana", "chime", "cloudflare", "coinbase", "datadog", "dropbox",
+  "elastic", "flatironhealth", "gitlab", "hellofresh", "hubspotjobs", "mongodb",
+  "okta", "oscar", "peloton", "robinhood", "sofi", "toast", "twilio", "zocdoc",
+]
+lever = ["aledade", "gohighlevel", "palantir", "veeva"]
+ashby = [
+  "1password", "lemonade", "linear", "notion", "openai", "ramp", "replit",
+  "sierra", "supabase", "trm-labs", "vanta",
+]
+
+[preferences]
+max_years_experience = 3
+# On-site and hybrid jobs are kept only in these places. Remote jobs must be open to the US.
+local_places = ["New Jersey", "NJ", "Philadelphia"]
+# Jobs with any of these words in the title are dropped.
+exclude_titles = [
+  "senior", "sr", "staff", "principal", "lead", "manager", "director", "head",
+  "vp", "architect", "supervisor", "III", "IV", "3", "4",
+]
+
+# A job matches a profile when its title contains any of these phrases.
+[profiles.it-support]
+label = "IT support"
+titles = [
+  "it support", "help desk", "helpdesk", "service desk", "desktop support",
+  "technical support", "tech support", "support technician", "it technician",
+  "it specialist", "information technology support",
+]
+
+[profiles.customer-service]
+label = "Customer service"
+titles = [
+  "customer support", "customer service", "customer care", "customer experience",
+  "client support", "member support", "support specialist", "support representative",
+  "support agent", "support associate", "contact center", "call center",
+  "customer representative", "customer specialist", "customer advocate",
+  "client service", "member service", "member services",
+]

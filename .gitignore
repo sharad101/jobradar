@@ -1,0 +1,15 @@
+# Private: never commit resumes, job data or keys
+private/
+data/
+.env*
+*.db
+*.docx
+*.pdf
+
+.venv/
+__pycache__/
+.pytest_cache/
+.playwright-mcp/
+node_modules/
+web/dist/
+.claude/launch.json
