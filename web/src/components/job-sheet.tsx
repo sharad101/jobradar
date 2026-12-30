@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { useSaveNotes, useSetStatus } from "@/hooks/use-applications";
+import { useOpenForm } from "@/hooks/use-apply";
 import { useAutosave } from "@/hooks/use-autosave";
 import type { Application, Match, Status } from "@/lib/api";
 import { BOARD_STATUSES, companyName, STATUS_LABEL, type JobView } from "@/lib/jobs";
@@ -64,8 +65,11 @@ function History({ events }: Pick<Application, "events">) {
   );
 }
 
-function JobDetails({ match, application }: JobView) {
+function JobDetails({ match, application, onClose }: JobView & { onClose: () => void }) {
   const setStatus = useSetStatus();
+  const openForm = useOpenForm();
+  const notApplied = !application || application.status === "saved" || application.status === "hidden";
+  const formUrl = notApplied && (match?.form_url ?? application?.form_url);
   const job = (match ?? application)!;
   const where = [companyName(job.company), job.location].filter(Boolean).join(", ");
   return (
@@ -77,7 +81,12 @@ function JobDetails({ match, application }: JobView) {
       </SheetHeader>
       <div className="flex flex-1 flex-col gap-7 overflow-y-auto px-4 pb-6">
         <div className="flex flex-wrap gap-2">
-          <Button asChild size="lg" className="px-4">
+          {formUrl && (
+            <Button size="lg" className="px-4" disabled={openForm.isPending} onClick={() => openForm.mutate({ url: formUrl, jobKey: match?.key ?? application?.job_key }, { onSuccess: onClose })}>
+              Apply
+            </Button>
+          )}
+          <Button asChild size="lg" variant={formUrl ? "outline" : "default"} className="px-4">
             <a href={job.url} target="_blank" rel="noopener noreferrer">
               View job{match?.source === "himalayas" && " on Himalayas"} <ExternalLink />
             </a>
@@ -103,7 +112,7 @@ function JobDetails({ match, application }: JobView) {
 export function JobSheet({ job, onClose }: { job: JobView | null; onClose: () => void }) {
   return (
     <Sheet open={job !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-md">{job && <JobDetails {...job} />}</SheetContent>
+      <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-md">{job && <JobDetails {...job} onClose={onClose} />}</SheetContent>
     </Sheet>
   );
 }

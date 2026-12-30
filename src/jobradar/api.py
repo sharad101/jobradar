@@ -13,6 +13,7 @@ from pydantic import BaseModel, HttpUrl, StringConstraints
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from jobradar import db
+from jobradar.apply import Applier, form_url, job_form_url, record_applied, tracked
 from jobradar.ranking import rank
 
 Status = Literal["saved", "applied", "interviewing", "offer", "rejected", "hidden"]
@@ -37,6 +38,7 @@ class MatchOut(BaseModel):
     score: int
     reasons: list[ReasonOut]
     profiles: list[str]
+    form_url: str | None  # set when JobRadar can fill in the application form
 
 
 class MatchesOut(BaseModel):
@@ -60,6 +62,7 @@ class ApplicationOut(BaseModel):
     status: Status
     notes: str
     events: list[EventOut]
+    form_url: str | None
 
 
 class TrackJob(BaseModel):
@@ -84,8 +87,22 @@ class ApplicationChange(BaseModel):
     notes: Annotated[str, StringConstraints(max_length=5000)] | None = None
 
 
+class ApplyTo(BaseModel):
+    url: HttpUrl
+    job_key: str | None = None
+
+
+class ApplyOut(BaseModel):
+    step: Literal["opening", "ready", "applied", "closed", "failed"]
+    title: str
+    company: str
+    missing: list[str]
+    message: str
+
+
 def create_app(
-    config: dict, db_path: str | Path, web_dir: Path, password: str = "", hosts: tuple[str, ...] = ()
+    config: dict, db_path: str | Path, web_dir: Path, password: str = "", hosts: tuple[str, ...] = (),
+    applier: Applier | None = None,
 ) -> FastAPI:
     app = FastAPI(title="JobRadar")
     if password:
@@ -115,8 +132,11 @@ def create_app(
 
     Conn = Annotated[sqlite3.Connection, Depends(connection)]
 
+    def all_applications(conn: sqlite3.Connection) -> list[dict]:
+        return [a | {"form_url": form_url(a["url"]) if applier else None} for a in db.applications(conn)]
+
     def one_application(conn: sqlite3.Connection, application_id: int) -> dict:
-        return next(a for a in db.applications(conn) if a["id"] == application_id)
+        return next(a for a in all_applications(conn) if a["id"] == application_id)
 
     @app.get("/api/matches")
     def matches(conn: Conn, days: Annotated[int, Query(ge=1, le=365)] = 30) -> MatchesOut:
@@ -135,6 +155,7 @@ def create_app(
                     location=job.location, workplace=job.workplace, salary=job.salary, url=job.url,
                     posted_at=job.posted_at, score=m.score, profiles=[name],
                     reasons=[ReasonOut(text=r.text, points=r.points) for r in m.reasons],
+                    form_url=job_form_url(job) if applier else None,
                 )
         return MatchesOut(
             last_fetched=db.last_fetched(conn),
@@ -144,7 +165,7 @@ def create_app(
 
     @app.get("/api/applications")
     def list_applications(conn: Conn) -> list[ApplicationOut]:
-        return db.applications(conn)
+        return all_applications(conn)
 
     @app.post("/api/applications")
     def track(body: TrackJob | TrackOther, conn: Conn) -> ApplicationOut:
@@ -171,6 +192,36 @@ def create_app(
     def stop_tracking(application_id: int, conn: Conn) -> None:
         if not db.delete_application(conn, application_id):
             raise HTTPException(404, "No such application")
+
+    # Opens Chrome on this computer, so it is only there when `serve` runs privately.
+    if applier:
+        @app.get("/api/apply")
+        def apply_progress() -> ApplyOut | None:
+            return applier.state
+
+        @app.post("/api/apply", status_code=202)
+        def open_form(body: ApplyTo, conn: Conn) -> None:
+            url = form_url(str(body.url))
+            if not url:
+                raise HTTPException(422, "JobRadar can only fill in Greenhouse and Ashby forms")
+            before = tracked(conn, url, body.job_key)
+            if before and before["status"] not in ("saved", "hidden"):
+                raise HTTPException(409, "You already applied to this job")
+            if not applier.start(url, body.job_key):
+                raise HTTPException(409, "Finish or close the form that is already open in Chrome")
+
+        @app.post("/api/apply/confirm", status_code=204)
+        def confirm_applied(conn: Conn) -> None:
+            """For when JobRadar did not see the confirmation page."""
+            if not applier.state or applier.state["step"] != "closed":
+                raise HTTPException(409, "No application is waiting for an answer")
+            record_applied(conn, applier.state)
+            applier.state = None
+
+        @app.delete("/api/apply", status_code=204)
+        def dismiss() -> None:
+            if applier.state and applier.state["step"] not in ("opening", "ready"):
+                applier.state = None
 
     if web_dir.is_dir():
         app.frontend("/", directory=web_dir)

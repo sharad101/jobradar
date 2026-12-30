@@ -75,8 +75,8 @@ export function useSetStatus() {
       if (existing) {
         return list.map((a) => (a.id === existing.id ? { ...a, status, events: [...a.events, event] } : a));
       }
-      const { key, title, company, location, url } = match!;
-      return [{ id: -Date.now(), job_key: key, title, company, location, url, status, notes: "", events: [event] }, ...list];
+      const { key, title, company, location, url, form_url } = match!;
+      return [{ id: -Date.now(), job_key: key, title, company, location, url, form_url, status, notes: "", events: [event] }, ...list];
     },
     onSuccess: (saved, { application, status, quiet }) => {
       if (quiet) return;

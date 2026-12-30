@@ -1,0 +1,18 @@
+# Your answers for application forms. Copy this to private/applicant.toml, which Git ignores.
+first_name = "Robin"
+last_name = "Example"
+email = "robin@example.com"
+phone = "202-555-0143"
+country = "United States"
+resume = "private/resumes/my-resume.pdf"
+
+# Leave out any line below and JobRadar will leave that question to you.
+city = "Springfield, Illinois, United States"  # as the form's suggestions write it
+linkedin = "https://www.linkedin.com/in/example"
+over_18 = true
+authorized_to_work_in_us = true
+needs_sponsorship = false
+
+# Only for the optional equal-opportunity questions.
+# sex = "Female"
+# ethnicity = "White"

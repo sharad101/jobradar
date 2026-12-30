@@ -32,6 +32,14 @@ def test_job_closes_only_when_its_own_board_stops_listing_it():
     assert {j.board for j in db.open_jobs(conn, "2026-01-01")} == {"other"}
 
 
+def test_jobs_from_a_board_no_longer_in_the_settings_are_not_shown():
+    conn = db.connect(":memory:")
+    db.save_board(conn, "lever", "acme", [JOB], "t1")
+    db.save_board(conn, "lever", "other", [replace(JOB, board="other", external_id="2")], "t1")
+    db.keep_only(conn, [("lever", "other"), ("lever", "not downloaded yet")])
+    assert [j.board for j in db.open_jobs(conn, "2026-01-01")] == ["other"]
+
+
 def test_job_with_an_expiry_date_stays_open_until_then():
     conn = db.connect(":memory:")
     current = replace(JOB, expires_at="2100-01-01T00:00:00+00:00")

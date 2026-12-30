@@ -4,14 +4,18 @@ Updated 2026-12-29.
 
 ## Working
 
-- Fetching from Greenhouse, Lever, Ashby and Himalayas. Last real run: 9,203 jobs from 41
-  of 41 boards and searches.
+- Fetching from Greenhouse, Lever and Ashby. Last real run: 8,738 jobs from 36 of 36
+  boards. Himalayas works but is turned off.
 - Ranking by role, date, experience and the owner's skills in `private/about-me.toml`,
   with the points behind every score.
 - Tracking: saved, applied, interviewing, offer, rejected and hidden, with notes and
   history. Jobs found elsewhere can be added by hand.
 - Dashboard: radar, ranked list, applications board, job panel. Checked by hand in a
   browser at desktop and phone sizes, in light and dark.
+- Applying: fills in Greenhouse and Ashby forms in Chrome, lists the questions left, and marks
+  the job as applied when the employer confirms. Tried on both real page layouts with invented
+  details and sending blocked, and from start to finish on a made-up employer. No real
+  application has been sent with it yet.
 - Ready to host: password, daily downloads and a container. The password and downloads were
   tested on this computer; the container has not been built yet.
 
@@ -29,6 +33,8 @@ Updated 2026-12-29.
 
 ## Decided
 
+- Himalayas is off. It gave 101 of 107 matches, but several were repeated, contractor-only or
+  hard to check. Employers' own boards are preferred, so more of those are needed.
 - Customer service comes first, then basic IT support. Preferred shifts score higher. Junior
   software roles come later, once this project is ready to show.
 
@@ -36,7 +42,7 @@ Updated 2026-12-29.
 
 1. Choose a free host. Fly.io was ruled out because it costs money.
 2. Job alerts from LinkedIn and Indeed, read from email.
-3. Paste a job link: check the fit and prepare the application. The owner presses submit.
+3. Send a first real application with the Apply button, then fix what it got wrong.
 4. HiringCafe searches, once their rules for apps are confirmed.
 5. Flag listings with common signs of a scam.
 6. More sources: Remotive, Jobicy, We Work Remotely, USAJOBS, Adzuna.

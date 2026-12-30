@@ -3,28 +3,37 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { App } from "./app";
-import type { Application, Match } from "./lib/api";
+import type { Application, ApplyProgress, Match } from "./lib/api";
 import { blipPosition, companyName, filterMatches } from "./lib/jobs";
 
 const match = (key: string, title: string, profile: string): Match => ({
   key, title, source: "lever", company: "acme-labs", location: "Remote, US", workplace: "remote", salary: "",
   url: "https://example.com/job", posted_at: new Date().toISOString(), score: 80,
   reasons: [{ text: "Entry-level title", points: 10 }], profiles: [profile],
+  form_url: key === "lever/1" ? "https://jobs.ashbyhq.com/acme/1/application" : null,
 });
 const matches = [match("lever/1", "Help Desk Technician", "it"), match("lever/2", "Support Agent", "service")];
 
 let saved: Application[];
 let failWrites: boolean;
+let progress: ApplyProgress | null;
 let refused: number;
 
 beforeEach(() => {
   saved = [];
   failWrites = false;
+  progress = null;
   refused = 0;
   history.replaceState(null, "", "/");
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     if (url.startsWith("/api/matches")) {
       return Response.json({ last_fetched: null, profiles: { it: "IT support", service: "Customer service" }, matches });
+    }
+    if (url === "/api/apply") {
+      if (init.method === "POST") {
+        progress = { step: "ready", title: "Help Desk Technician", company: "Acme", missing: ["Which shift?"], message: "" };
+      }
+      return Response.json(progress);
     }
     if (init.method === "GET") return Response.json(saved);
     if (failWrites) {
@@ -73,6 +82,17 @@ test("a note is saved even when the panel closes straight away", async () => {
   await waitFor(() => expect(saved[0].notes).toBe("Call Monday"));
 });
 
+test("applying opens the form and lists what is left to answer", async () => {
+  const user = open();
+  await user.click(await screen.findByRole("button", { name: "Help Desk Technician" }));
+  await user.click(await screen.findByRole("button", { name: "Apply" }));
+  expect(await screen.findByText("Which shift?")).toBeInTheDocument();
+  expect(screen.getByText(/click Submit there/)).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Support Agent" }));
+  expect(await screen.findByRole("link", { name: /View job/ })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Apply" })).not.toBeInTheDocument();
+});
+
 test("a note the server refused is sent again when the panel closes", async () => {
   const user = open();
   await user.click(await screen.findByRole("button", { name: "Save Help Desk Technician" }));
@@ -88,7 +108,7 @@ test("a note the server refused is sent again when the panel closes", async () =
 
 test("only a job listed in Matches can be hidden", async () => {
   const event = { status: "saved" as const, at: new Date().toISOString() };
-  saved = [{ id: 1, job_key: null, title: "Added by hand", company: "Acme", location: "", url: "https://example.com", status: "saved", notes: "", events: [event] }];
+  saved = [{ id: 1, job_key: null, title: "Added by hand", company: "Acme", location: "", url: "https://example.com", status: "saved", notes: "", events: [event], form_url: null }];
   const user = open();
   const statuses = async (job: string) => {
     await user.click(await screen.findByRole("button", { name: job }));
