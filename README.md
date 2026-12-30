@@ -14,7 +14,7 @@ experience, and tracks the ones you apply to. Every score says how it was reache
 
 The jobs pictured are invented.
 
-**Status:** early version, runs on your own computer. See [docs/STATUS.md](docs/STATUS.md).
+**Status:** runs on your own computer, or [online behind a password](docs/DEPLOY.md). See [docs/STATUS.md](docs/STATUS.md).
 
 ## Try it
 
@@ -92,6 +92,8 @@ flowchart LR
   being taken down.
 - **One server.** FastAPI serves both the data and the built page.
   [The reasoning](docs/adr/0002-fastapi-and-react.md).
+- **One password online.** It guards every page, and the server will not start publicly
+  without one. [The reasoning](docs/adr/0004-hosting.md).
 - **SQLite.** Nothing to install or run. [The reasoning](docs/adr/0001-python-and-sqlite.md).
 
 ## Known limits

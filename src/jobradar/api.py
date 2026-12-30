@@ -1,12 +1,14 @@
 """Web API for the dashboard: ranked matches, and the jobs the owner is tracking."""
 
+import secrets
 import sqlite3
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.security import HTTPBasic
 from pydantic import BaseModel, HttpUrl, StringConstraints
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -82,10 +84,26 @@ class ApplicationChange(BaseModel):
     notes: Annotated[str, StringConstraints(max_length=5000)] | None = None
 
 
-def create_app(config: dict, db_path: str | Path, web_dir: Path) -> FastAPI:
+def create_app(
+    config: dict, db_path: str | Path, web_dir: Path, password: str = "", hosts: tuple[str, ...] = ()
+) -> FastAPI:
     app = FastAPI(title="JobRadar")
-    # Stops other websites from reaching this local server through a fake domain name.
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+    if password:
+        read_login = HTTPBasic(auto_error=False)
+
+        # Covers every address, including the page itself. The browser asks for the password.
+        @app.middleware("http")
+        async def require_password(request: Request, call_next):
+            try:
+                login = await read_login(request)
+            except HTTPException:  # a badly formed login
+                login = None
+            if not login or not secrets.compare_digest(login.password.encode(), password.encode()):
+                return Response("Password needed", 401, {"WWW-Authenticate": 'Basic realm="JobRadar"'})
+            return await call_next(request)
+
+    # Stops other websites from reaching this server through a fake domain name.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver", *hosts])
     profiles = config["profiles"]
 
     def connection() -> Iterator[sqlite3.Connection]:

@@ -1,5 +1,7 @@
 import argparse
+import os
 import sys
+import threading
 import time
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
@@ -62,14 +64,37 @@ def show(config: dict, conn, profile: str | None, days: int, limit: int) -> int:
     return 0
 
 
-def serve(config: dict, db_path: str, port: int) -> int:
+def keep_fresh(config: dict, db_path: str, hours: int) -> None:
+    """Download jobs whenever the last download is older than this. Checks once an hour."""
+    while True:
+        conn = db.connect(db_path)
+        try:
+            last = db.last_fetched(conn)
+            if not last or datetime.now(UTC) - datetime.fromisoformat(last) > timedelta(hours=hours):
+                fetch(config, conn, workers=4)
+        except Exception as exc:  # one bad download must not stop the next one
+            print(f"Download failed: {exc!r}", file=sys.stderr)
+        finally:
+            conn.close()
+        time.sleep(3600)
+
+
+def serve(config: dict, db_path: str, host: str, port: int, fetch_hours: int) -> int:
     web_dir = Path("web/dist")
     if not web_dir.is_dir():
         print("The page is not built yet. In the web folder, run: npm install, then npm run build", file=sys.stderr)
         return 1
-    print(f"Dashboard: http://localhost:{port}  (press Ctrl+C to stop)")
-    # Only this computer can connect.
-    uvicorn.run(create_app(config, db_path, web_dir), host="127.0.0.1", port=port, log_level="warning")
+    password = os.environ.get("JOBRADAR_PASSWORD", "")
+    hosts = tuple(os.environ.get("JOBRADAR_HOSTS", "").split())
+    # Nothing slows down guessing, so the password has to be long.
+    if host != "127.0.0.1" and len(password) < 20:
+        print("To accept other computers, set JOBRADAR_PASSWORD to at least 20 characters.", file=sys.stderr)
+        return 1
+    if fetch_hours:
+        threading.Thread(target=keep_fresh, args=(config, db_path, fetch_hours), daemon=True).start()
+    print(f"Dashboard: http://localhost:{port}  (press Ctrl+C to stop)", flush=True)
+    app = create_app(config, db_path, web_dir, password, hosts)
+    uvicorn.run(app, host=host, port=port, log_level="warning")
     return 0
 
 
@@ -89,6 +114,8 @@ def main() -> int:
     list_cmd.add_argument("--limit", type=int, default=15)
     serve_cmd = commands.add_parser("serve", help="open the dashboard")
     serve_cmd.add_argument("--port", type=int, default=8000)
+    serve_cmd.add_argument("--host", default="127.0.0.1", help="0.0.0.0 lets other computers connect")
+    serve_cmd.add_argument("--fetch-hours", type=int, default=0, help="also download jobs this often")
     args = parser.parse_args()
 
     try:
@@ -100,7 +127,7 @@ def main() -> int:
         parser.error(f"cannot read settings: {exc}")
 
     if args.command == "serve":
-        return serve(config, args.db, args.port)
+        return serve(config, args.db, args.host, args.port, args.fetch_hours)
 
     conn = db.connect(args.db)
     try:

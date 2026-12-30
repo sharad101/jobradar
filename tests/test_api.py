@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from jobradar import db
 from jobradar.api import create_app
+from jobradar.cli import serve
 from jobradar.sources import Job
 
 CONFIG = {
@@ -93,3 +94,23 @@ def test_unknown_ids_are_404(client):
 
 def test_requests_through_another_domain_are_refused(client):
     assert client.get("/api/applications", headers={"Host": "evil.example"}).status_code == 400
+
+def test_password_guards_every_address(tmp_path):
+    (tmp_path / "web").mkdir()
+    (tmp_path / "web" / "index.html").write_text("the page")
+    app = create_app(CONFIG, tmp_path / "test.db", tmp_path / "web", "a long pass phrase", ("jobs.example",))
+    client = TestClient(app, base_url="https://jobs.example")
+    for path in ("/", "/api/matches", "/api/applications", "/docs", "/openapi.json"):
+        assert client.get(path).status_code == 401
+        assert client.get(path, auth=("me", "wrong")).status_code == 401
+    assert client.get("/", headers={"Authorization": "Basic !!!"}).status_code == 401
+    assert client.get("/", auth=("me", "a long pass phrase")).text == "the page"
+    assert client.get("/api/applications", auth=("me", "a long pass phrase")).json() == []
+
+
+def test_public_server_needs_a_long_password(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "web" / "dist").mkdir(parents=True)
+    monkeypatch.setenv("JOBRADAR_PASSWORD", "short")
+    assert serve(CONFIG, "test.db", "0.0.0.0", 8000, 0) == 1
+    assert "20 characters" in capsys.readouterr().err
