@@ -44,6 +44,21 @@ ASHBY = {"jobs": [
 ]}
 
 
+HIMALAYAS = {"jobs": [
+    {
+        "guid": "https://example.com/h/1",
+        "title": "Help Desk Specialist",
+        "companyName": "Acme",
+        "locationRestrictions": ["United States"],
+        "applicationLink": "https://example.com/h/1?utm_source=api",
+        "description": "<p>Answer tickets</p>",
+        "minSalary": 18.5, "maxSalary": 24, "salaryPeriod": "hourly", "currency": "USD",
+        "pubDate": 1767225600, "expiryDate": 4102444800,
+    },
+]}
+EXPIRED = {"jobs": [HIMALAYAS["jobs"][0] | {"guid": "old", "expiryDate": 1}]}
+
+
 def client(*responses):
     """A client that returns these responses in order, then fails the test if called again."""
     queue = iter(responses)
@@ -77,6 +92,16 @@ def test_ashby_skips_unlisted_jobs():
     [job] = fetch_board(client(httpx.Response(200, json=ASHBY)), "ashby", "acme")
     assert (job.workplace, job.country) == ("remote", "United States")
     assert job.location == "Remote; Philadelphia"
+
+
+def test_himalayas_reads_pages_until_one_is_empty():
+    responses = client(httpx.Response(200, json=HIMALAYAS), httpx.Response(200, json=HIMALAYAS),
+                       httpx.Response(200, json=EXPIRED))
+    [job] = fetch_board(responses, "himalayas", "help desk")
+    assert (job.company, job.salary) == ("Acme", "$18.50–$24 / hour")
+    assert job.expires_at == "2100-01-01T00:00:00+00:00"
+    assert job.key == "himalayas/https://example.com/h/1"
+    assert job.url.endswith("?utm_source=api")
 
 
 def test_retry_waits_as_long_as_the_server_asks(sleeps):

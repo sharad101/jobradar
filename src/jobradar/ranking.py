@@ -1,4 +1,7 @@
-"""Rule-based matching. Hard rules drop a job; preferences only move its score."""
+"""Rule-based matching. Hard rules drop a job; everything else adds or removes points.
+
+The best possible score is 100. Every point comes with a reason the owner can read.
+"""
 
 import re
 from dataclasses import dataclass
@@ -23,67 +26,92 @@ OPEN_TO_US = re.compile(
     rf"\b(?:US|USA|AMER|{STATE_CODES})\b|\bU\.S\.|"
     rf"(?i:\b(?:United States|North America|Americas|Global|Worldwide|Anywhere|{STATES})\b)"
 )
-ENTRY_LEVEL = re.compile(r"(?i:\b(?:junior|jr|entry[- ]level|associate|tier 1|level 1)\b)|\bI$")
-YEARS = re.compile(r"(\d{1,2})\s*(?:\+|(?:-|–|to)\s*\d{1,2}\+?)?\s*(?:years?|yrs?)\b.{0,60}?\bexperience", re.I)
+ENTRY_LEVEL = re.compile(r"(?i:\b(?:junior|jr|entry[- ]level|associate|trainee|tier 1|level 1|l1)\b)|\bI$")
+NUMBER_WORDS = "one two three four five six seven eight nine ten eleven twelve".split()
+_NUMBER = rf"\d{{1,2}}|(?<![\w-])(?:{'|'.join(NUMBER_WORDS)})\b"
+# Also reads "four years", "two (2) years", "one to three years" and "2-year".
+YEARS = re.compile(
+    rf"({_NUMBER})\s*(?:\(\d+\+?\)\s*)?(?:\+|(?:-|–|to)\s*(?:{_NUMBER}|{'|'.join(NUMBER_WORDS)})\+?)?"
+    r"[\s-]*(?:years?|yrs?)\b.{0,60}?\bexperience", re.I)
+
+
+@dataclass(frozen=True)
+class Reason:
+    text: str
+    points: int
 
 
 @dataclass(frozen=True)
 class Match:
     job: Job
     score: int
-    reasons: list[str]
+    reasons: list[Reason]
 
 
 def _find(phrases: list[str], text: str) -> str | None:
-    return next((p for p in phrases if re.search(rf"\b{re.escape(p)}\b", text, re.I)), None)
+    # Not \b, which fails next to symbols such as the brackets in "(P&C) license".
+    return next((p for p in phrases if re.search(rf"(?<!\w){re.escape(p)}(?!\w)", text, re.I)), None)
 
 
 def years_required(description: str) -> int | None:
     # Over 15 is nearly always the company talking about itself.
-    years = [n for n in map(int, YEARS.findall(description)) if n <= 15]
-    return max(years, default=None)
+    found = [n.lower() for n in YEARS.findall(description)]
+    years = [int(n) if n.isdigit() else NUMBER_WORDS.index(n) + 1 for n in found]
+    return max((n for n in years if n <= 15), default=None)
 
 
 def location_fit(job: Job, local_places: list[str]) -> str | None:
     """Why the location works, or None if it does not."""
     if place := _find(local_places, job.location):
-        return f"in {place}"
+        return f"In {place}"
     if job.workplace != "remote":
         return None
     if job.country.upper() in ("US", "USA", "UNITED STATES") or OPEN_TO_US.search(job.location):
-        return "remote, open to US"
+        return "Remote, open to the US"
     if not job.country and not re.sub(r"(?i)\bremote\b|\W", "", job.location):
-        return "remote, country not stated"
+        return "Remote, country not stated"
     return None
 
 
 def match(job: Job, titles: list[str], preferences: dict, now: datetime) -> Match | None:
     phrase = _find(titles, job.title)
-    if not phrase or _find(preferences["exclude_titles"], job.title):
+    if not phrase or _find(preferences["exclude_titles"] + preferences.get("avoid_titles", []), job.title):
         return None
     location = location_fit(job, preferences["local_places"])
     if not location:
         return None
 
-    score, reasons = 50, [f'title has "{phrase}"', location]
-    if location.endswith("not stated"):
-        score -= 10
+    reasons = [Reason(f"Title has “{phrase}”", 40)]
+    reasons.append(Reason(location, -10 if location.endswith("not stated") else 0))
 
-    days = (now - datetime.fromisoformat(job.posted_at)).days
-    score += 25 if days <= 3 else 15 if days <= 7 else 8 if days <= 14 else 0
-    reasons.append(f"posted {days}d ago")
+    days = max((now - datetime.fromisoformat(job.posted_at)).days, 0)
+    age = "today" if days == 0 else "yesterday" if days == 1 else f"{days} days ago"
+    reasons.append(Reason(f"Posted {age}", 20 if days <= 3 else 12 if days <= 7 else 6 if days <= 14 else 0))
 
     if ENTRY_LEVEL.search(job.title):
-        score += 10
-        reasons.append("entry-level title")
+        reasons.append(Reason("Entry-level title", 10))
 
     years = years_required(job.description)
     if years is None:
-        reasons.append("experience not stated")
+        reasons.append(Reason("Experience not stated", 0))
     else:
-        score += 15 if years <= preferences["max_years_experience"] else -30
-        reasons.append(f"asks for {years}y experience")
-    return Match(job, score, reasons)
+        fits = years <= preferences["max_years_experience"]
+        reasons.append(Reason(f"Asks for {years} year{'' if years == 1 else 's'} of experience", 10 if fits else -30))
+
+    # Only the start has to match, so "ticket" also finds "tickets" and "ticketing".
+    skills = [s for s in preferences.get("skills", []) if re.search(rf"\b{re.escape(s)}", job.description, re.I)]
+    if skills:
+        reasons.append(Reason(f"Uses your skills: {', '.join(skills)}", min(len(skills) * 4, 20)))
+    if gap := _find(preferences.get("avoid_requirements", []), job.description):
+        reasons.append(Reason(f"Mentions “{gap}”", -40))
+    wanted = _find(preferences.get("prefer_titles", []), job.title) or _find(
+        preferences.get("prefer_requirements", []), job.description)
+    score = sum(r.points for r in reasons)
+    if wanted:
+        bonus = min(15, 100 - score)  # keeps the best score at 100
+        reasons.append(Reason(f"You prefer “{wanted}”", bonus))
+        score += bonus
+    return Match(job, max(score, 0), reasons)
 
 
 def rank(jobs: list[Job], titles: list[str], preferences: dict, now: datetime) -> list[Match]:

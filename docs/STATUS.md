@@ -4,30 +4,39 @@ Updated 2026-12-29.
 
 ## Working
 
-- Fetching from Greenhouse, Lever and Ashby. Last real run: 8,760 jobs, 36 of 36 boards.
-- Saving to SQLite without duplicates, and tracking which jobs are still open.
-- Filtering and scoring for two searches: IT support and customer service.
-- Dashboard with search, role, date and remote filters. Checked by hand in a
-  browser at desktop and phone sizes; only the API has automated tests.
+- Fetching from Greenhouse, Lever, Ashby and Himalayas. Last real run: 9,203 jobs from 41
+  of 41 boards and searches.
+- Ranking by role, date, experience and the owner's skills in `private/about-me.toml`,
+  with the points behind every score.
+- Tracking: saved, applied, interviewing, offer, rejected and hidden, with notes and
+  history. Jobs found elsewhere can be added by hand.
+- Dashboard: radar, ranked list, applications board, job panel. Checked by hand in a
+  browser at desktop and phone sizes, in light and dark.
+- Ready to host: password, daily downloads and a container. The password and downloads were
+  tested on this computer; the container has not been built yet.
 
 ## Learned
 
-- Entry-level support jobs are rare on these platforms: 8 matches in 8,760 jobs.
-  Of 157 other live boards checked, only 4 had a match.
+- Employer boards alone gave 8 matches in 8,760 jobs. Five Himalayas searches added 462
+  listings and brought the total to over 100 matches.
 - Speed: 1 download at a time and 4 at a time both took between 9 and 43 seconds.
   The network varied too much to say which is faster.
 
 ## Open decisions
 
 - Whether to include on-site and hybrid jobs in New York City.
+- Lowest acceptable pay, and phone or chat.
 
 ## Decided
 
-- Target roles for now: remote customer service and basic IT support. Junior
+- Customer service comes first, then basic IT support. Preferred shifts score higher. Junior
   software roles come later, once this project is ready to show.
 
 ## Next
 
-1. Track applications: saved, applied, interview, rejected.
-2. Add employers that hire for the target roles.
-3. Resume suggestions for a chosen job: small edits, never a full rewrite.
+1. Choose a free host. Fly.io was ruled out because it costs money.
+2. Job alerts from LinkedIn and Indeed, read from email.
+3. Paste a job link: check the fit and prepare the application. The owner presses submit.
+4. HiringCafe searches, once their rules for apps are confirmed.
+5. Flag listings with common signs of a scam.
+6. More sources: Remotive, Jobicy, We Work Remotely, USAJOBS, Adzuna.

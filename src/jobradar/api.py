@@ -1,26 +1,41 @@
-"""Web API for the dashboard. It only reads what `jobradar fetch` has saved."""
+"""Web API for the dashboard: ranked matches, and the jobs the owner is tracking."""
 
+import secrets
+import sqlite3
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import FastAPI, Query
-from pydantic import BaseModel
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.security import HTTPBasic
+from pydantic import BaseModel, HttpUrl, StringConstraints
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from jobradar import db
 from jobradar.ranking import rank
 
+Status = Literal["saved", "applied", "interviewing", "offer", "rejected", "hidden"]
+ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+class ReasonOut(BaseModel):
+    text: str
+    points: int
+
 
 class MatchOut(BaseModel):
-    id: str
+    key: str
+    source: str
     title: str
     company: str
     location: str
     workplace: str
+    salary: str
     url: str
     posted_at: datetime
     score: int
-    reasons: list[str]
+    reasons: list[ReasonOut]
     profiles: list[str]
 
 
@@ -30,39 +45,132 @@ class MatchesOut(BaseModel):
     matches: list[MatchOut]
 
 
-def create_app(config: dict, db_path: str | Path, web_dir: Path) -> FastAPI:
+class EventOut(BaseModel):
+    status: Status
+    at: datetime
+
+
+class ApplicationOut(BaseModel):
+    id: int
+    job_key: str | None
+    title: str
+    company: str
+    location: str
+    url: str
+    status: Status
+    notes: str
+    events: list[EventOut]
+
+
+class TrackJob(BaseModel):
+    """Track one of the matches."""
+
+    job_key: str
+    status: Status
+
+
+class TrackOther(BaseModel):
+    """Track a job found somewhere else, such as LinkedIn or Indeed."""
+
+    title: ShortText
+    company: ShortText
+    url: HttpUrl
+    location: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
+    status: Status
+
+
+class ApplicationChange(BaseModel):
+    status: Status | None = None
+    notes: Annotated[str, StringConstraints(max_length=5000)] | None = None
+
+
+def create_app(
+    config: dict, db_path: str | Path, web_dir: Path, password: str = "", hosts: tuple[str, ...] = ()
+) -> FastAPI:
     app = FastAPI(title="JobRadar")
+    if password:
+        read_login = HTTPBasic(auto_error=False)
+
+        # Covers every address, including the page itself. The browser asks for the password.
+        @app.middleware("http")
+        async def require_password(request: Request, call_next):
+            try:
+                login = await read_login(request)
+            except HTTPException:  # a badly formed login
+                login = None
+            if not login or not secrets.compare_digest(login.password.encode(), password.encode()):
+                return Response("Password needed", 401, {"WWW-Authenticate": 'Basic realm="JobRadar"'})
+            return await call_next(request)
+
+    # Stops other websites from reaching this server through a fake domain name.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver", *hosts])
     profiles = config["profiles"]
 
-    @app.get("/api/matches")
-    def matches(days: Annotated[int, Query(ge=1, le=365)] = 30) -> MatchesOut:
-        now = datetime.now(UTC)
+    def connection() -> Iterator[sqlite3.Connection]:
         conn = db.connect(db_path)
         try:
-            jobs = db.open_jobs(conn, (now - timedelta(days=days)).isoformat(timespec="seconds"))
-            last_fetched = db.last_fetched(conn)
+            yield conn
         finally:
             conn.close()
 
+    Conn = Annotated[sqlite3.Connection, Depends(connection)]
+
+    def one_application(conn: sqlite3.Connection, application_id: int) -> dict:
+        return next(a for a in db.applications(conn) if a["id"] == application_id)
+
+    @app.get("/api/matches")
+    def matches(conn: Conn, days: Annotated[int, Query(ge=1, le=365)] = 30) -> MatchesOut:
+        now = datetime.now(UTC)
+        jobs = db.open_jobs(conn, (now - timedelta(days=days)).isoformat(timespec="seconds"))
         # One job can match several profiles; show it once.
         found: dict[str, MatchOut] = {}
         for name, profile in profiles.items():
             for m in rank(jobs, profile["titles"], config["preferences"], now):
                 job = m.job
-                key = f"{job.source}/{job.board}/{job.external_id}"
-                if key in found:
-                    found[key].profiles.append(name)
+                if job.key in found:
+                    found[job.key].profiles.append(name)
                     continue
-                found[key] = MatchOut(
-                    id=key, title=job.title, company=job.board, location=job.location,
-                    workplace=job.workplace, url=job.url, posted_at=job.posted_at,
-                    score=m.score, reasons=m.reasons, profiles=[name],
+                found[job.key] = MatchOut(
+                    key=job.key, source=job.source, title=job.title, company=job.company or job.board,
+                    location=job.location, workplace=job.workplace, salary=job.salary, url=job.url,
+                    posted_at=job.posted_at, score=m.score, profiles=[name],
+                    reasons=[ReasonOut(text=r.text, points=r.points) for r in m.reasons],
                 )
         return MatchesOut(
-            last_fetched=last_fetched,
+            last_fetched=db.last_fetched(conn),
             profiles={name: p.get("label", name) for name, p in profiles.items()},
             matches=sorted(found.values(), key=lambda m: m.score, reverse=True),
         )
+
+    @app.get("/api/applications")
+    def list_applications(conn: Conn) -> list[ApplicationOut]:
+        return db.applications(conn)
+
+    @app.post("/api/applications")
+    def track(body: TrackJob | TrackOther, conn: Conn) -> ApplicationOut:
+        if isinstance(body, TrackJob):
+            job = db.find_job(conn, body.job_key)
+            if not job:
+                raise HTTPException(404, "That job is not in the database")
+            details = {"job_key": job.key, "title": job.title, "company": job.company or job.board,
+                       "location": job.location, "url": job.url}
+        else:
+            details = {"job_key": None, "title": body.title, "company": body.company,
+                       "location": body.location, "url": str(body.url)}
+        now = datetime.now(UTC).isoformat()
+        return one_application(conn, db.add_application(conn, details, body.status, now))
+
+    @app.patch("/api/applications/{application_id}")
+    def change(application_id: int, body: ApplicationChange, conn: Conn) -> ApplicationOut:
+        now = datetime.now(UTC).isoformat()
+        if not db.update_application(conn, application_id, body.status, body.notes, now):
+            raise HTTPException(404, "No such application")
+        return one_application(conn, application_id)
+
+    @app.delete("/api/applications/{application_id}", status_code=204)
+    def stop_tracking(application_id: int, conn: Conn) -> None:
+        if not db.delete_application(conn, application_id):
+            raise HTTPException(404, "No such application")
 
     if web_dir.is_dir():
         app.frontend("/", directory=web_dir)

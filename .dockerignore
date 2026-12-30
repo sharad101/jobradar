@@ -1,0 +1,11 @@
+# Send only what the build needs, so private files can never end up in the image.
+*
+!src
+!web
+!config.toml
+!pyproject.toml
+!uv.lock
+!README.md
+web/node_modules
+web/dist
+**/__pycache__

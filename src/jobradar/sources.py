@@ -11,6 +11,7 @@ import httpx
 
 MAX_ATTEMPTS = 3
 MAX_WAIT_SECONDS = 60
+HIMALAYAS_PAGES = 5  # 20 jobs each, newest first
 
 
 class SourceError(Exception):
@@ -29,6 +30,13 @@ class Job:
     url: str
     description: str
     posted_at: str  # ISO 8601, UTC
+    company: str = ""  # only when one board lists many companies
+    salary: str = ""
+    expires_at: str = ""  # only when the board says; ISO 8601, UTC
+
+    @property
+    def key(self) -> str:
+        return f"{self.source}/{self.external_id}"
 
 
 def _clean(text: str | None) -> str:
@@ -118,10 +126,49 @@ def parse_ashby(board: str, payload: dict) -> list[Job]:
     return jobs
 
 
+def _salary(item: dict) -> str:
+    low, high = item.get("minSalary"), item.get("maxSalary")
+    if not low and not high:
+        return ""
+    amounts = [f"{n:,.2f}".removesuffix(".00") for n in dict.fromkeys(n for n in (low, high) if n)]
+    symbol = "$" if item.get("currency") == "USD" else f"{item.get('currency') or ''} "
+    period = {"annual": "year", "hourly": "hour"}.get(item.get("salaryPeriod"), item.get("salaryPeriod"))
+    return _clean("–".join(f"{symbol}{a}" for a in amounts) + (f" / {period}" if period else ""))
+
+
+def parse_himalayas(board: str, payload: dict) -> list[Job]:
+    now = time.time()
+    return [
+        Job(
+            source="himalayas",
+            board=board,
+            external_id=item["guid"],
+            title=_clean(item["title"]),
+            company=_clean(item["companyName"]),
+            location=_clean(", ".join(item.get("locationRestrictions") or ["Worldwide"])),
+            country="",
+            workplace="remote",
+            # Himalayas asks for this link to be used unchanged.
+            url=_https(item["applicationLink"]),
+            description=_html_to_text(item.get("description") or ""),
+            salary=_salary(item),
+            posted_at=_utc(datetime.fromtimestamp(item["pubDate"], UTC)),
+            expires_at=_utc(datetime.fromtimestamp(item["expiryDate"], UTC)) if item.get("expiryDate") else "",
+        )
+        for item in payload["jobs"]
+        if (item.get("expiryDate") or now) >= now
+    ]
+
+
 SOURCES = {
     "greenhouse": ("https://boards-api.greenhouse.io/v1/boards/{}/jobs?content=true", parse_greenhouse),
     "lever": ("https://api.lever.co/v0/postings/{}?mode=json", parse_lever),
     "ashby": ("https://api.ashbyhq.com/posting-api/job-board/{}", parse_ashby),
+    # Here a "board" is a search phrase.
+    "himalayas": (
+        "https://himalayas.app/jobs/api/search?q={}&country=US&seniority=Entry-level&sort=recent&page={page}",
+        parse_himalayas,
+    ),
 }
 
 
@@ -149,8 +196,16 @@ def _get(client: httpx.Client, url: str) -> httpx.Response:
 
 def fetch_board(client: httpx.Client, source: str, board: str) -> list[Job]:
     url, parse = SOURCES[source]
-    response = _get(client, url.format(quote(board, safe="")))
-    try:
-        return parse(board, response.json())
-    except (KeyError, TypeError, ValueError, AttributeError) as exc:
-        raise SourceError(f"unexpected response format: {exc!r}") from exc
+    pages = range(1, HIMALAYAS_PAGES + 1) if source == "himalayas" else [1]
+    jobs: dict[str, Job] = {}
+    for page in pages:
+        response = _get(client, url.format(quote(board, safe=""), page=page))
+        try:
+            found = parse(board, response.json())
+        except (KeyError, TypeError, ValueError, AttributeError) as exc:
+            raise SourceError(f"unexpected response format: {exc!r}") from exc
+        if not found:
+            break
+        # Results can shift between pages, so the same job may arrive twice.
+        jobs |= {job.external_id: job for job in found}
+    return list(jobs.values())

@@ -1,0 +1,16 @@
+# Copy this file to private/about-me.toml and make it yours. Git ignores that folder.
+
+max_years_experience = 3
+
+# Each one found in a job description adds 4 points, up to 20. "ticket" also finds "ticketing".
+skills = ["windows", "troubleshoot", "ticket", "customer service", "sql"]
+
+# Finding any of these in the title, or in the description, adds up to 15 points.
+prefer_titles = ["overnight"]
+prefer_requirements = ["overnight shift", "night shift"]
+
+# Jobs with any of these words in the title are hidden.
+avoid_titles = ["licensed", "tax", "nurse"]
+
+# Finding any of these in a job description costs 40 points.
+avoid_requirements = ["active license", "payroll tax"]

@@ -1,188 +1,110 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/schibsted-grotesk";
+
+/* Follows the computer's light or dark setting. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+@theme inline {
+  --font-sans: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
 :root {
   color-scheme: light dark;
-  --page: light-dark(#f4f7f6, #111917);
-  --surface: light-dark(#ffffff, #1a2422);
-  --line: light-dark(#d5dfdc, #31403c);
-  --field-line: light-dark(#7b8c87, #71847e);
-  --text: light-dark(#17211f, #e6eeeb);
-  --muted: light-dark(#566661, #9fb0aa);
-  --accent: light-dark(#0b6b5d, #6fd3c0);
-  font: 16px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  color: var(--text);
-  background: var(--page);
+  --radius: 0.625rem;
+  --background: oklch(0.972 0.006 255);
+  --foreground: oklch(0.235 0.035 262);
+  --card: oklch(0.995 0.002 255);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.27 0.045 262);
+  --primary-foreground: oklch(0.985 0.004 255);
+  --secondary: oklch(0.93 0.011 255);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.945 0.009 255);
+  --muted-foreground: oklch(0.49 0.03 260);
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.55 0.21 25);
+  --border: oklch(0.89 0.014 257);
+  --input: oklch(0.84 0.018 257);
+  --ring: oklch(0.58 0.14 250);
+  /* One colour per role, in config.toml order. */
+  --role-0: oklch(0.55 0.15 248);
+  --role-1: oklch(0.6 0.19 35);
+  --role-2: oklch(0.55 0.13 160);
 }
 
-* {
-  box-sizing: border-box;
-}
-
-body,
-h1,
-h2,
-p,
-ul {
-  margin: 0;
-  padding: 0;
-}
-
-header,
-main {
-  max-width: 60rem;
-  margin: 0 auto;
-  padding: 0 1.25rem;
-}
-
-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.25rem 1.5rem;
-  padding-top: 2rem;
-  padding-bottom: 1.25rem;
-}
-
-h1 {
-  font-size: 1.75rem;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-}
-
-header p,
-.count,
-.reasons,
-time,
-.score {
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 1rem;
-}
-
-.filters label {
-  display: grid;
-  gap: 0.25rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.filters .search {
-  flex: 1 1 16rem;
-}
-
-.filters .check {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.75rem;
-}
-
-.check input {
-  width: 1.125rem;
-  height: 1.125rem;
-  accent-color: var(--accent);
-}
-
-select,
-input[type="search"] {
-  width: 100%;
-  min-height: 2.75rem;
-  padding: 0 0.75rem;
-  font: inherit;
-  font-size: 1rem;
-  font-weight: 400;
-  color: inherit;
-  background: var(--surface);
-  border: 1px solid var(--field-line);
-  border-radius: 6px;
-}
-
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.count {
-  margin: 1.5rem 0 0.5rem;
-}
-
-.notice {
-  margin: 1.5rem 0;
-  max-width: 40rem;
-}
-
-.notice button {
-  padding: 0;
-  font: inherit;
-  color: var(--accent);
-  text-decoration: underline;
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-
-ul {
-  list-style: none;
-  margin-bottom: 3rem;
-}
-
-li {
-  display: grid;
-  grid-template-columns: 3.5rem 1fr auto;
-  gap: 1rem;
-  padding: 1rem 0;
-  border-top: 1px solid var(--line);
-}
-
-li > div {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-h2 {
-  font-size: 1.0625rem;
-  line-height: 1.4;
-}
-
-h2 a {
-  color: var(--accent);
-  text-underline-offset: 0.2em;
-  text-decoration-thickness: 1px;
-}
-
-.score strong {
-  display: block;
-  font-size: 1.5rem;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-}
-
-.company {
-  text-transform: capitalize;
-}
-
-time {
-  white-space: nowrap;
-  padding-top: 0.125rem;
-}
-
-@media (max-width: 36rem) {
-  .filters label:not(.search, .check) {
-    flex: 1 1 8rem;
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: oklch(0.185 0.028 262);
+    --foreground: oklch(0.945 0.01 255);
+    --card: oklch(0.225 0.031 262);
+    --popover: oklch(0.24 0.033 262);
+    --primary: oklch(0.93 0.015 255);
+    --primary-foreground: oklch(0.21 0.03 262);
+    --secondary: oklch(0.3 0.035 262);
+    --muted: oklch(0.27 0.033 262);
+    --muted-foreground: oklch(0.73 0.025 258);
+    --destructive: oklch(0.72 0.17 22);
+    --border: oklch(0.32 0.035 262);
+    --input: oklch(0.4 0.035 262);
+    --ring: oklch(0.7 0.12 245);
+    --role-0: oklch(0.77 0.12 235);
+    --role-1: oklch(0.74 0.16 38);
+    --role-2: oklch(0.78 0.13 160);
   }
+}
 
-  li {
-    grid-template-columns: 3rem 1fr;
-  }
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html { @apply font-sans; }
+  body { @apply bg-background text-foreground antialiased; }
+}
 
-  time {
-    grid-column: 2;
-    padding: 0;
-  }
+/* The radar turns once when the page opens and reveals each job as it passes. */
+@keyframes sweep {
+  from { transform: rotate(0deg); opacity: 1; }
+  90% { opacity: 1; }
+  to { transform: rotate(360deg); opacity: 0; }
+}
+@keyframes blip { from { opacity: 0; transform: scale(3); } }
+
+.radar-sweep {
+  background: conic-gradient(from 270deg, transparent, color-mix(in oklch, var(--ring) 45%, transparent) 90deg, transparent 90deg);
+  animation: sweep 1.8s linear forwards;
+}
+.radar-blip {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blip 0.5s ease-out backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .radar-sweep { display: none; }
+  .radar-blip { animation: none; }
 }

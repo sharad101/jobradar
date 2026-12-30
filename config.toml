@@ -1,6 +1,6 @@
 # The board name is the last part of an employer's job board address, e.g.
 # job-boards.greenhouse.io/gitlab, jobs.lever.co/veeva, jobs.ashbyhq.com/notion
-[employers]
+[sources]
 greenhouse = [
   "affirm", "carvana", "chime", "cloudflare", "coinbase", "datadog", "dropbox",
   "elastic", "flatironhealth", "gitlab", "hellofresh", "hubspotjobs", "mongodb",
@@ -11,6 +11,9 @@ ashby = [
   "1password", "lemonade", "linear", "notion", "openai", "ramp", "replit",
   "sierra", "supabase", "trm-labs", "vanta",
 ]
+# Himalayas lists remote jobs from many companies, so these are searches instead.
+himalayas = ["customer support", "customer service", "technical support", "it support", "help desk",
+  "overnight customer service", "overnight support"]
 
 [preferences]
 max_years_experience = 3
@@ -21,16 +24,9 @@ exclude_titles = [
   "senior", "sr", "staff", "principal", "lead", "manager", "director", "head",
   "vp", "architect", "supervisor", "III", "IV", "3", "4",
 ]
+# Your own skills and dealbreakers go in private/about-me.toml; copy about-me.example.toml.
 
 # A job matches a profile when its title contains any of these phrases.
-[profiles.it-support]
-label = "IT support"
-titles = [
-  "it support", "help desk", "helpdesk", "service desk", "desktop support",
-  "technical support", "tech support", "support technician", "it technician",
-  "it specialist", "information technology support",
-]
-
 [profiles.customer-service]
 label = "Customer service"
 titles = [
@@ -38,5 +34,13 @@ titles = [
   "client support", "member support", "support specialist", "support representative",
   "support agent", "support associate", "contact center", "call center",
   "customer representative", "customer specialist", "customer advocate",
-  "client service", "member service", "member services",
+  "client service", "member service", "member services", "live chat",
+]
+
+[profiles.it-support]
+label = "IT support"
+titles = [
+  "it support", "help desk", "helpdesk", "service desk", "desktop support",
+  "technical support", "tech support", "support technician", "it technician",
+  "it specialist", "information technology support",
 ]
