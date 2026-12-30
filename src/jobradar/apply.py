@@ -15,6 +15,7 @@ from playwright.sync_api import Error as BrowserError
 from playwright.sync_api import Page, sync_playwright
 
 from jobradar import db
+from jobradar.ranking import find_phrase
 from jobradar.sources import Job
 
 FORM_LINKS = [
@@ -89,6 +90,12 @@ def job_form_url(job: Job) -> str | None:
     if job.source == "greenhouse":
         return form_url(f"https://job-boards.greenhouse.io/{job.board}/jobs/{job.external_id}")
     return form_url(job.url)
+
+
+def choose_resume(resumes: list[dict], title: str, name: str | None = None) -> dict:
+    """The resume the owner picked, else the first with a word from the job title, else the first."""
+    picked = next((r for r in resumes if r["name"] == name), None)
+    return picked or next((r for r in resumes if find_phrase(r.get("titles", []), title)), resumes[0])
 
 
 def answer_for(question: str, applicant: dict) -> str | bool | None:
@@ -237,13 +244,13 @@ class Applier:
         self.state: dict | None = None
         self._lock = threading.Lock()
 
-    def start(self, url: str, job_key: str | None) -> bool:
+    def start(self, url: str, job_key: str | None, resume: str | None = None) -> bool:
         """Returns False if another form is still open."""
         with self._lock:
             if self.state and self.state["step"] in ("opening", "ready"):
                 return False
             self.state = {"step": "opening", "url": url, "job_key": job_key, "title": "", "company": "",
-                          "missing": [], "message": ""}
+                          "resume": resume or "", "missing": [], "message": ""}
         threading.Thread(target=self._run, daemon=True).start()
         return True
 
@@ -279,8 +286,9 @@ class Applier:
         page.wait_for_timeout(1500)  # lets the page finish starting up
         title, company = job_from_title(page.title())
         remembered = json.loads(self.answers_path.read_text("utf-8")) if self.answers_path.is_file() else {}
-        missing = fill_form(page, self.applicant, remembered)
-        self.state |= {"step": "ready", "title": title, "company": company,
+        resume = choose_resume(self.applicant["resumes"], title, self.state["resume"])
+        missing = fill_form(page, self.applicant | {"resume": resume["file"]}, remembered)
+        self.state |= {"step": "ready", "title": title, "company": company, "resume": resume["name"],
                        "missing": [f["question"] for f in missing]}
         fields = []
         while not page.is_closed():

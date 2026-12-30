@@ -17,6 +17,10 @@ The owner checks the form and clicks Submit.
 - **The owner submits.** An application goes out under their name. Forms also use bot checks,
   and JobRadar does not try to get around them.
 
+- **One stored resume for each kind of job.** Apply picks by words in the job title, and the owner
+  can choose another. Writing a new one with AI each time would cost more, vary between
+  applications and risk adding something untrue. Small AI edits to a stored resume may come later.
+
 ## Safety rules in the code
 
 - Details are typed only on Greenhouse and Ashby addresses. The address is checked again after

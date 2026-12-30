@@ -3,7 +3,8 @@
 A job finder and portfolio project. The owner must be able to explain every part
 in an interview, so prefer simple code and explain new concepts in plain words.
 
-- Read `docs/STATUS.md` first; update it when you finish something.
+- Read `docs/STATUS.md` and `docs/CODEMAP.md` first, then open only the files the task needs.
+- Update both when you finish something.
 - Run: `uv run jobradar fetch`, `uv run jobradar list`, `uv run jobradar serve`.
 - Test: `uv run pytest`. Page, in `web/`: `npm test`, and `npm run build` also checks types.
 - To work on the page, run `uv run jobradar serve` and, in `web/`, `npm run dev`.

@@ -42,6 +42,7 @@ export interface ApplyProgress {
   step: "opening" | "ready" | "applied" | "closed" | "failed";
   title: string;
   company: string;
+  resume: string;
   missing: string[];
   message: string;
 }
@@ -81,8 +82,14 @@ export const applyQuery = queryOptions({
   refetchIntervalInBackground: true, // Chrome is in front while the form is open
 });
 
+export const resumesQuery = queryOptions({
+  queryKey: ["resumes"],
+  queryFn: () => request<string[]>("resumes"),
+  staleTime: Infinity, // only changes when the server restarts
+});
+
 export const api = {
-  openForm: (url: string, job_key?: string | null) => request<null>("apply", "POST", { url, job_key }),
+  openForm: (url: string, job_key?: string | null, resume?: string) => request<null>("apply", "POST", { url, job_key, resume }),
   confirmApplied: () => request<void>("apply/confirm", "POST"),
   dismissApply: () => request<void>("apply", "DELETE"),
   trackMatch: (job_key: string, status: Status) =>

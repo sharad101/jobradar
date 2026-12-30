@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { ExternalLink } from "lucide-react";
+import { ResumePicker } from "@/components/apply";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -68,6 +69,7 @@ function History({ events }: Pick<Application, "events">) {
 function JobDetails({ match, application, onClose }: JobView & { onClose: () => void }) {
   const setStatus = useSetStatus();
   const openForm = useOpenForm();
+  const [resume, setResume] = useState<string>();
   const notApplied = !application || application.status === "saved" || application.status === "hidden";
   const formUrl = notApplied && (match?.form_url ?? application?.form_url);
   const job = (match ?? application)!;
@@ -82,10 +84,11 @@ function JobDetails({ match, application, onClose }: JobView & { onClose: () => 
       <div className="flex flex-1 flex-col gap-7 overflow-y-auto px-4 pb-6">
         <div className="flex flex-wrap gap-2">
           {formUrl && (
-            <Button size="lg" className="px-4" disabled={openForm.isPending} onClick={() => openForm.mutate({ url: formUrl, jobKey: match?.key ?? application?.job_key }, { onSuccess: onClose })}>
+            <Button size="lg" className="px-4" disabled={openForm.isPending} onClick={() => openForm.mutate({ url: formUrl, jobKey: match?.key ?? application?.job_key, resume }, { onSuccess: onClose })}>
               Apply
             </Button>
           )}
+          {formUrl && <ResumePicker value={resume} onChange={setResume} />}
           <Button asChild size="lg" variant={formUrl ? "outline" : "default"} className="px-4">
             <a href={job.url} target="_blank" rel="noopener noreferrer">
               View job{match?.source === "himalayas" && " on Himalayas"} <ExternalLink />

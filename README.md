@@ -42,7 +42,8 @@ and edit it. Git ignores that folder.
 To have application forms filled in, copy `applicant.example.toml` to
 `private/applicant.toml`, edit it and restart. You need Google Chrome. Matches from Greenhouse
 and Ashby then get an **Apply** button, and **Apply by link** takes any other job on those two
-sites. JobRadar never submits a form: you check it and click Submit.
+sites. List one resume for each kind of job, and Apply attaches the one that fits the job title, or
+the one you pick. JobRadar never submits a form: you check it and click Submit.
 
 To look around with invented jobs instead of real ones:
 

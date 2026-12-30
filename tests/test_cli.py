@@ -61,3 +61,13 @@ def test_unknown_source_is_reported_before_anything_starts(tmp_path, monkeypatch
     with pytest.raises(SystemExit):
         cli.main()
     assert "unknown source" in capsys.readouterr().err
+
+def test_a_missing_resume_is_reported_at_the_start(tmp_path):
+    settings = tmp_path / "applicant.toml"
+    person = 'first_name = "Robin"\nlast_name = "Example"\nemail = "robin@example.com"\nphone = "202-555-0143"\n'
+    for resumes, problem in [("", "needs resumes"), ("resumes = []", "at least one"),
+                             ('[[resumes]]\nname = "Office"', "needs file"),
+                             ('[[resumes]]\nname = "Office"\nfile = "gone.pdf"', "no resume at")]:
+        settings.write_text(person + resumes)
+        with pytest.raises(ValueError, match=problem):
+            cli.read_applicant(settings)

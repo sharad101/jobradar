@@ -48,7 +48,7 @@ class Match:
     reasons: list[Reason]
 
 
-def _find(phrases: list[str], text: str) -> str | None:
+def find_phrase(phrases: list[str], text: str) -> str | None:
     # Not \b, which fails next to symbols such as the brackets in "(P&C) license".
     return next((p for p in phrases if re.search(rf"(?<!\w){re.escape(p)}(?!\w)", text, re.I)), None)
 
@@ -62,7 +62,7 @@ def years_required(description: str) -> int | None:
 
 def location_fit(job: Job, local_places: list[str]) -> str | None:
     """Why the location works, or None if it does not."""
-    if place := _find(local_places, job.location):
+    if place := find_phrase(local_places, job.location):
         return f"In {place}"
     if job.workplace != "remote":
         return None
@@ -74,8 +74,8 @@ def location_fit(job: Job, local_places: list[str]) -> str | None:
 
 
 def match(job: Job, titles: list[str], preferences: dict, now: datetime) -> Match | None:
-    phrase = _find(titles, job.title)
-    if not phrase or _find(preferences["exclude_titles"] + preferences.get("avoid_titles", []), job.title):
+    phrase = find_phrase(titles, job.title)
+    if not phrase or find_phrase(preferences["exclude_titles"] + preferences.get("avoid_titles", []), job.title):
         return None
     location = location_fit(job, preferences["local_places"])
     if not location:
@@ -102,9 +102,9 @@ def match(job: Job, titles: list[str], preferences: dict, now: datetime) -> Matc
     skills = [s for s in preferences.get("skills", []) if re.search(rf"\b{re.escape(s)}", job.description, re.I)]
     if skills:
         reasons.append(Reason(f"Uses your skills: {', '.join(skills)}", min(len(skills) * 4, 20)))
-    if gap := _find(preferences.get("avoid_requirements", []), job.description):
+    if gap := find_phrase(preferences.get("avoid_requirements", []), job.description):
         reasons.append(Reason(f"Mentions “{gap}”", -40))
-    wanted = _find(preferences.get("prefer_titles", []), job.title) or _find(
+    wanted = find_phrase(preferences.get("prefer_titles", []), job.title) or find_phrase(
         preferences.get("prefer_requirements", []), job.description)
     score = sum(r.points for r in reasons)
     if wanted:

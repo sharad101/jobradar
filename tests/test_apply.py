@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 
 from jobradar import db
 from jobradar.api import create_app
-from jobradar.apply import Applier, answer_for, fill_form, form_url, job_from_title, pick
+from jobradar.apply import Applier, answer_for, choose_resume, fill_form, form_url, job_from_title, pick
 
 GREENHOUSE = "https://job-boards.greenhouse.io/acme/jobs/123"
 ASHBY = "https://jobs.ashbyhq.com/acme/00000000-0000-4000-8000-000000000000"
@@ -58,9 +58,13 @@ ASHBY_PAGE = """<title>Support Agent @ Acme</title><form method="post">
 def applicant(tmp_path):
     resume = tmp_path / "resume.pdf"
     resume.write_bytes(b"%PDF-1.4")
+    outdoors = tmp_path / "outdoors.pdf"
+    outdoors.write_bytes(b"%PDF-1.4")
     return {"first_name": "Robin", "last_name": "Example", "email": "robin@example.com", "phone": "202-555-0143",
             "country": "United States", "resume": str(resume), "over_18": True, "authorized_to_work_in_us": True,
-            "needs_sponsorship": False}
+            "needs_sponsorship": False,
+            "resumes": [{"name": "Office", "file": str(resume), "titles": ["support"]},
+                        {"name": "Outdoors", "file": str(outdoors), "titles": ["park", "trainee"]}]}
 
 
 @pytest.fixture(scope="module")
@@ -118,7 +122,7 @@ def test_ashby_form_is_filled_and_never_submitted(site, applicant):
 def applier_for(applicant, tmp_path, url):
     applier = Applier(applicant, tmp_path / "jobs.db", tmp_path / "answers.json")
     applier.state = {"step": "opening", "url": form_url(url), "job_key": None, "title": "", "company": "",
-                     "missing": [], "message": ""}
+                     "resume": "", "missing": [], "message": ""}
     return applier
 
 
@@ -132,7 +136,7 @@ def test_application_is_recorded_once_the_employer_confirms(site, applicant, tmp
     }, 4500)""")
     applier = applier_for(applicant, tmp_path, GREENHOUSE)
     applier._fill_and_wait(page)
-    assert applier.state["step"] == "applied"
+    assert (applier.state["step"], applier.state["resume"]) == ("applied", "Office")
     [saved] = db.applications(db.connect(tmp_path / "jobs.db"))
     assert (saved["title"], saved["company"], saved["status"]) == ("Support Agent", "Acme", "applied")
     # The shift is kept for next time. The citizenship answer is not.
@@ -167,6 +171,33 @@ def test_work_questions(applicant, question, answer):
     assert answer_for(question, applicant) is answer
 
 
+def test_resume_fits_the_job_title_unless_the_owner_picks(applicant):
+    def chosen(*args):
+        return choose_resume(applicant["resumes"], *args)["name"]
+
+    assert chosen("Park Ranger") == "Outdoors"
+    assert chosen("Support Trainee") == "Office"  # both fit, so the first in the list
+    assert chosen("Parking Attendant") == "Office"  # "park" is only part of a word, so the default
+    assert chosen("Park Ranger", "Office") == "Office"
+
+
+def test_the_picked_resume_is_the_one_attached(site, applicant, tmp_path, monkeypatch):
+    page, _ = site
+    attached = []
+
+    def fill_then_close(page, *args):
+        missing = fill_form(page, *args)
+        attached.append(page.evaluate("document.querySelector('#resume').files[0].name"))
+        page.close()
+        return missing
+
+    monkeypatch.setattr("jobradar.apply.fill_form", fill_then_close)
+    applier = applier_for(applicant, tmp_path, GREENHOUSE)
+    applier.state["resume"] = "Outdoors"
+    applier._fill_and_wait(page)
+    assert attached == ["outdoors.pdf"] and applier.state["resume"] == "Outdoors"
+
+
 def test_pick_needs_one_clear_choice():
     assert pick(True, ["Yes, I am", "No"]) == "Yes, I am"
     assert pick("Male", ["Female", "Male"]) == "Male"
@@ -189,7 +220,10 @@ def test_api_refuses_repeats_and_unknown_sites(applicant, tmp_path, monkeypatch)
     client = TestClient(create_app(config, tmp_path / "jobs.db", tmp_path / "none", applier=applier))
     assert client.get("/api/apply").json() is None
     assert client.post("/api/apply", json={"url": "https://example.com/job"}).status_code == 422
-    assert client.post("/api/apply", json={"url": GREENHOUSE}).status_code == 202
+    assert client.get("/api/resumes").json() == ["Office", "Outdoors"]
+    assert client.post("/api/apply", json={"url": GREENHOUSE, "resume": "Missing"}).status_code == 422
+    assert client.post("/api/apply", json={"url": GREENHOUSE, "resume": "Outdoors"}).status_code == 202
+    assert client.get("/api/apply").json()["resume"] == "Outdoors"
     assert client.post("/api/apply", json={"url": ASHBY}).status_code == 409  # one at a time
 
     applier.state |= {"step": "closed", "title": "Agent", "company": "Acme"}
