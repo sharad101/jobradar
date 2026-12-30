@@ -64,7 +64,7 @@ flowchart LR
     A[Greenhouse] --> D[Convert to one Job shape]
     B[Lever] --> D
     C[Ashby] --> D
-    J[Himalayas] --> D
+    J[Himalayas, off by default] -.-> D
     D --> E[(SQLite)]
     E --> F[Filter and score]
     F --> G[Terminal list]
@@ -111,9 +111,8 @@ flowchart LR
 - Listings are not checked for scams. Look a company up before sharing personal details.
 - Reading "years of experience" and US locations from text is approximate.
 - Greenhouse has no remote field, so remote is read from the location text.
-- Forms can be filled in only on Greenhouse and Ashby. Himalayas jobs link to Himalayas, so
-  open the job there and use the employer's own link.
-- Salary is shown only for jobs from Himalayas.
+- Forms can be filled in only on Greenhouse and Ashby.
+- Salary is shown only for jobs from Himalayas, which is turned off in `config.toml`.
 
 ## Tests
 

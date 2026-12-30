@@ -70,6 +70,7 @@ def fetch_due(config: dict, db_path: str, hours: int) -> None:
     """Download only the boards whose last success is older than this, so a failed one is retried."""
     conn = db.connect(db_path)
     try:
+        db.keep_only(conn, all_boards(config))
         times = db.board_times(conn)
         cutoff = datetime.now(UTC) - timedelta(hours=hours)
         due = [b for b in all_boards(config) if b not in times or datetime.fromisoformat(times[b]) < cutoff]
@@ -160,6 +161,7 @@ def main() -> int:
     conn = db.connect(args.db)
     try:
         if args.command == "fetch":
+            db.keep_only(conn, all_boards(config))
             return fetch(all_boards(config), conn, args.workers)
         if args.profile and args.profile not in config["profiles"]:
             parser.error(f"unknown profile; choose from {', '.join(config['profiles'])}")

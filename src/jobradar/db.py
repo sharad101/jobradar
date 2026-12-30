@@ -96,6 +96,12 @@ def save_board(conn: sqlite3.Connection, source: str, board: str, jobs: list[Job
         return conn.execute(count, (source, board)).fetchone()[0] - before
 
 
+def keep_only(conn: sqlite3.Connection, boards: list[tuple[str, str]]) -> None:
+    """Forget boards taken out of the settings, so their jobs stop showing. Applications stay."""
+    with conn:
+        conn.executemany("DELETE FROM boards WHERE source = ? AND board = ?", board_times(conn).keys() - set(boards))
+
+
 def board_times(conn: sqlite3.Connection) -> dict[tuple[str, str], str]:
     """When each board last downloaded successfully."""
     return {(r["source"], r["board"]): r["last_success"] for r in conn.execute("SELECT * FROM boards")}

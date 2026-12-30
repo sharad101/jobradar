@@ -4,8 +4,8 @@ Updated 2026-12-29.
 
 ## Working
 
-- Fetching from Greenhouse, Lever, Ashby and Himalayas. Last real run: 9,203 jobs from 41
-  of 41 boards and searches.
+- Fetching from Greenhouse, Lever and Ashby. Last real run: 8,738 jobs from 36 of 36
+  boards. Himalayas works but is turned off.
 - Ranking by role, date, experience and the owner's skills in `private/about-me.toml`,
   with the points behind every score.
 - Tracking: saved, applied, interviewing, offer, rejected and hidden, with notes and
@@ -33,6 +33,8 @@ Updated 2026-12-29.
 
 ## Decided
 
+- Himalayas is off. It gave 101 of 107 matches, but several were repeated, contractor-only or
+  hard to check. Employers' own boards are preferred, so more of those are needed.
 - Customer service comes first, then basic IT support. Preferred shifts score higher. Junior
   software roles come later, once this project is ready to show.
 

@@ -11,9 +11,9 @@ ashby = [
   "1password", "lemonade", "linear", "notion", "openai", "ramp", "replit",
   "sierra", "supabase", "trm-labs", "vanta",
 ]
-# Himalayas lists remote jobs from many companies, so these are searches instead.
-himalayas = ["customer support", "customer service", "technical support", "it support", "help desk",
-  "overnight customer service", "overnight support"]
+# Off: Himalayas collects jobs from many companies, and too many looked unreliable. These are searches.
+# himalayas = ["customer support", "customer service", "technical support", "it support", "help desk",
+#   "overnight customer service", "overnight support"]
 
 [preferences]
 max_years_experience = 3
