@@ -90,12 +90,14 @@ class ApplicationChange(BaseModel):
 class ApplyTo(BaseModel):
     url: HttpUrl
     job_key: str | None = None
+    resume: str | None = None  # None picks one from the job title
 
 
 class ApplyOut(BaseModel):
     step: Literal["opening", "ready", "applied", "closed", "failed"]
     title: str
     company: str
+    resume: str
     missing: list[str]
     message: str
 
@@ -195,6 +197,10 @@ def create_app(
 
     # Opens Chrome on this computer, so it is only there when `serve` runs privately.
     if applier:
+        @app.get("/api/resumes")
+        def resume_names() -> list[str]:
+            return [r["name"] for r in applier.applicant["resumes"]]
+
         @app.get("/api/apply")
         def apply_progress() -> ApplyOut | None:
             return applier.state
@@ -204,10 +210,12 @@ def create_app(
             url = form_url(str(body.url))
             if not url:
                 raise HTTPException(422, "JobRadar can only fill in Greenhouse and Ashby forms")
+            if body.resume and body.resume not in resume_names():
+                raise HTTPException(422, "There is no resume with that name")
             before = tracked(conn, url, body.job_key)
             if before and before["status"] not in ("saved", "hidden"):
                 raise HTTPException(409, "You already applied to this job")
-            if not applier.start(url, body.job_key):
+            if not applier.start(url, body.job_key, body.resume):
                 raise HTTPException(409, "Finish or close the form that is already open in Chrome")
 
         @app.post("/api/apply/confirm", status_code=204)

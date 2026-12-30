@@ -16,6 +16,7 @@ Updated 2026-12-29.
   the job as applied when the employer confirms. Tried on both real page layouts with invented
   details and sending blocked, and from start to finish on a made-up employer. No real
   application has been sent with it yet.
+- Resumes: one for each kind of job. Apply picks by the job title, and you can choose another.
 - Ready to host: password, daily downloads and a container. The password and downloads were
   tested on this computer; the container has not been built yet.
 
@@ -40,9 +41,12 @@ Updated 2026-12-29.
 
 ## Next
 
-1. Choose a free host. Fly.io was ruled out because it costs money.
-2. Job alerts from LinkedIn and Indeed, read from email.
-3. Send a first real application with the Apply button, then fix what it got wrong.
-4. HiringCafe searches, once their rules for apps are confirmed.
-5. Flag listings with common signs of a scam.
-6. More sources: Remotive, Jobicy, We Work Remotely, USAJOBS, Adzuna.
+1. Small AI edits to the stored resume for each job, and a cover letter or letter of interest.
+   Needs a decision on how the app reaches the AI.
+2. Choose a free host. Fly.io was ruled out because it costs money.
+3. Job alerts from LinkedIn and Indeed, read from email.
+4. Send a first real application with the Apply button, then fix what it got wrong.
+5. HiringCafe searches. Their documentation allows any MCP client; results must not be copied or
+   republished.
+6. Flag listings with common signs of a scam.
+7. More sources: Remotive, Jobicy, We Work Remotely, USAJOBS, Adzuna.

@@ -93,10 +93,15 @@ def keep_fresh(config: dict, db_path: str, hours: int) -> None:
 def read_applicant(path: Path) -> dict:
     """The owner's answers for application forms."""
     applicant = tomllib.loads(path.read_text(encoding="utf-8"))
-    if absent := {"first_name", "last_name", "email", "phone", "resume"} - set(applicant):
+    if absent := {"first_name", "last_name", "email", "phone", "resumes"} - set(applicant):
         raise ValueError(f"{path} needs {', '.join(sorted(absent))}")
-    if not Path(applicant["resume"]).is_file():
-        raise ValueError(f"no resume at {applicant['resume']}")
+    if not applicant["resumes"]:
+        raise ValueError(f"{path} needs at least one resume")
+    for resume in applicant["resumes"]:
+        if absent := {"name", "file"} - set(resume):
+            raise ValueError(f"a resume in {path} needs {', '.join(sorted(absent))}")
+        if not Path(resume["file"]).is_file():
+            raise ValueError(f"no resume at {resume['file']}")
     return applicant
 
 

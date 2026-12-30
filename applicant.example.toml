@@ -4,7 +4,6 @@ last_name = "Example"
 email = "robin@example.com"
 phone = "202-555-0143"
 country = "United States"
-resume = "private/resumes/my-resume.pdf"
 
 # Leave out any line below and JobRadar will leave that question to you.
 city = "Springfield, Illinois, United States"  # as the form's suggestions write it
@@ -16,3 +15,15 @@ needs_sponsorship = false
 # Only for the optional equal-opportunity questions.
 # sex = "Female"
 # ethnicity = "White"
+
+# One finished resume for each kind of job. Apply uses the first one with a word from the job
+# title, or the first one in the list if none fits. You can also choose one yourself.
+[[resumes]]
+name = "Office"
+file = "private/resumes/office.pdf"
+titles = ["support", "customer", "assistant"]
+
+[[resumes]]
+name = "Outdoors"
+file = "private/resumes/outdoors.pdf"
+titles = ["gardener", "park", "trainee"]

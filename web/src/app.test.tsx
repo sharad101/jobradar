@@ -18,6 +18,7 @@ let saved: Application[];
 let failWrites: boolean;
 let progress: ApplyProgress | null;
 let refused: number;
+let asked: { resume?: string };
 
 beforeEach(() => {
   saved = [];
@@ -29,9 +30,11 @@ beforeEach(() => {
     if (url.startsWith("/api/matches")) {
       return Response.json({ last_fetched: null, profiles: { it: "IT support", service: "Customer service" }, matches });
     }
+    if (url === "/api/resumes") return Response.json(["Office", "Outdoors"]);
     if (url === "/api/apply") {
       if (init.method === "POST") {
-        progress = { step: "ready", title: "Help Desk Technician", company: "Acme", missing: ["Which shift?"], message: "" };
+        asked = JSON.parse(init.body as string);
+        progress = { step: "ready", title: "Help Desk Technician", company: "Acme", resume: asked.resume ?? "Office", missing: ["Which shift?"], message: "" };
       }
       return Response.json(progress);
     }
@@ -91,6 +94,17 @@ test("applying opens the form and lists what is left to answer", async () => {
   await user.click(screen.getByRole("button", { name: "Support Agent" }));
   expect(await screen.findByRole("link", { name: /View job/ })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Apply" })).not.toBeInTheDocument();
+});
+
+test("the resume picked for a job is the one sent", async () => {
+  const user = open();
+  await user.click(await screen.findByRole("button", { name: "Help Desk Technician" }));
+  (await screen.findByRole("combobox", { name: "Resume" })).focus();
+  await user.keyboard("{Enter}");
+  await user.click(await screen.findByRole("option", { name: "Outdoors" }));
+  await user.click(screen.getByRole("button", { name: "Apply" }));
+  expect(await screen.findByText("Resume: Outdoors")).toBeInTheDocument();
+  expect(asked.resume).toBe("Outdoors");
 });
 
 test("a note the server refused is sent again when the panel closes", async () => {

@@ -19,7 +19,7 @@ export function useApplyProgress() {
 export function useOpenForm() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ url, jobKey }: { url: string; jobKey?: string | null }) => api.openForm(url, jobKey),
+    mutationFn: ({ url, jobKey, resume }: { url: string; jobKey?: string | null; resume?: string }) => api.openForm(url, jobKey, resume),
     onSuccess: () => client.invalidateQueries({ queryKey: applyQuery.queryKey }),
     onError: showError,
   });
