@@ -12,6 +12,10 @@ Updated 2026-12-29.
   history. Jobs found elsewhere can be added by hand.
 - Dashboard: radar, ranked list, applications board, job panel. Checked by hand in a
   browser at desktop and phone sizes, in light and dark.
+- Applying: fills in Greenhouse and Ashby forms in Chrome, lists the questions left, and marks
+  the job as applied when the employer confirms. Tried on both real page layouts with invented
+  details and sending blocked, and from start to finish on a made-up employer. No real
+  application has been sent with it yet.
 - Ready to host: password, daily downloads and a container. The password and downloads were
   tested on this computer; the container has not been built yet.
 
@@ -36,7 +40,7 @@ Updated 2026-12-29.
 
 1. Put it online with [these steps](DEPLOY.md).
 2. Job alerts from LinkedIn and Indeed, read from email.
-3. Paste a job link: check the fit and prepare the application. The owner presses submit.
+3. Send a first real application with the Apply button, then fix what it got wrong.
 4. HiringCafe searches, once their rules for apps are confirmed.
 5. Flag listings with common signs of a scam.
 6. More sources: Remotive, Jobicy, We Work Remotely, USAJOBS, Adzuna.

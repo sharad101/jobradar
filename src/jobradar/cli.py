@@ -13,6 +13,7 @@ import uvicorn
 
 from jobradar import db
 from jobradar.api import create_app
+from jobradar.apply import Applier
 from jobradar.ranking import rank
 from jobradar.sources import SOURCES, SourceError, fetch_board
 
@@ -79,7 +80,17 @@ def keep_fresh(config: dict, db_path: str, hours: int) -> None:
         time.sleep(3600)
 
 
-def serve(config: dict, db_path: str, host: str, port: int, fetch_hours: int) -> int:
+def read_applicant(path: Path) -> dict:
+    """The owner's answers for application forms."""
+    applicant = tomllib.loads(path.read_text(encoding="utf-8"))
+    if absent := {"first_name", "last_name", "email", "phone", "resume"} - set(applicant):
+        raise ValueError(f"{path} needs {', '.join(sorted(absent))}")
+    if not Path(applicant["resume"]).is_file():
+        raise ValueError(f"no resume at {applicant['resume']}")
+    return applicant
+
+
+def serve(config: dict, db_path: str, host: str, port: int, fetch_hours: int, applier: Applier | None = None) -> int:
     web_dir = Path("web/dist")
     if not web_dir.is_dir():
         print("The page is not built yet. In the web folder, run: npm install, then npm run build", file=sys.stderr)
@@ -93,7 +104,8 @@ def serve(config: dict, db_path: str, host: str, port: int, fetch_hours: int) ->
     if fetch_hours:
         threading.Thread(target=keep_fresh, args=(config, db_path, fetch_hours), daemon=True).start()
     print(f"Dashboard: http://localhost:{port}  (press Ctrl+C to stop)", flush=True)
-    app = create_app(config, db_path, web_dir, password, hosts)
+    # Chrome opens on this computer, so a public server cannot offer it.
+    app = create_app(config, db_path, web_dir, password, hosts, None if password else applier)
     uvicorn.run(app, host=host, port=port, log_level="warning")
     return 0
 
@@ -105,6 +117,7 @@ def main() -> int:
     parser.add_argument("--config", default="config.toml")
     parser.add_argument("--about-me", default="private/about-me.toml", help="your skills and dealbreakers")
     parser.add_argument("--db", default="data/jobradar.db")
+    parser.add_argument("--applicant", default="private/applicant.toml", help="your answers for application forms")
     commands = parser.add_subparsers(dest="command", required=True)
     fetch_cmd = commands.add_parser("fetch", help="download current jobs")
     fetch_cmd.add_argument("--workers", type=int, default=4, help="boards to download at once")
@@ -118,16 +131,20 @@ def main() -> int:
     serve_cmd.add_argument("--fetch-hours", type=int, default=0, help="also download jobs this often")
     args = parser.parse_args()
 
+    applier = None
     try:
         config = tomllib.loads(Path(args.config).read_text(encoding="utf-8"))
         about_me = Path(args.about_me)
         if about_me.is_file():
             config["preferences"] |= tomllib.loads(about_me.read_text(encoding="utf-8"))
+        applicant = Path(args.applicant)
+        if args.command == "serve" and applicant.is_file():
+            applier = Applier(read_applicant(applicant), args.db, applicant.with_name("answers.json"))
     except (OSError, ValueError) as exc:
         parser.error(f"cannot read settings: {exc}")
 
     if args.command == "serve":
-        return serve(config, args.db, args.host, args.port, args.fetch_hours)
+        return serve(config, args.db, args.host, args.port, args.fetch_hours, applier)
 
     conn = db.connect(args.db)
     try:

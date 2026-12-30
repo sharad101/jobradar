@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
 import { AddJobDialog } from "@/components/add-job-dialog";
 import { ApplicationsView } from "@/components/applications-view";
+import { ApplyByLinkDialog, ApplyStatus } from "@/components/apply";
 import { JobSheet } from "@/components/job-sheet";
 import { MatchesView } from "@/components/matches-view";
 import { Button } from "@/components/ui/button";
@@ -50,8 +51,9 @@ export function App() {
               Applications {tracked ? <span className="tabular-nums opacity-70">{tracked}</span> : null}
             </TabsTrigger>
           </TabsList>
-          <div className="ml-auto"><AddJobDialog /></div>
+          <div className="ml-auto flex gap-2"><ApplyByLinkDialog /><AddJobDialog /></div>
         </header>
+        <ApplyStatus />
 
         {matches.isError || applications.isError ? (
           <div role="alert" className="rounded-xl border border-dashed px-6 py-16 text-center">

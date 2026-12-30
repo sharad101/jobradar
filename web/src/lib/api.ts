@@ -15,6 +15,7 @@ export interface Match {
   score: number;
   reasons: { text: string; points: number }[];
   profiles: string[];
+  form_url: string | null;
 }
 
 export interface Matches {
@@ -33,6 +34,16 @@ export interface Application {
   status: Status;
   notes: string;
   events: { status: Status; at: string }[];
+  form_url: string | null;
+}
+
+/** The application form JobRadar has open in Chrome. */
+export interface ApplyProgress {
+  step: "opening" | "ready" | "applied" | "closed" | "failed";
+  title: string;
+  company: string;
+  missing: string[];
+  message: string;
 }
 
 export type NewApplication = Pick<Application, "title" | "company" | "location" | "url" | "status">;
@@ -43,7 +54,10 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (!response.ok) throw new Error(`The server answered ${response.status}`);
+  if (!response.ok) {
+    const { detail } = await response.json().catch(() => ({}));
+    throw new Error(typeof detail === "string" ? detail : `The server answered ${response.status}`);
+  }
   return response.status === 204 ? (undefined as T) : response.json();
 }
 
@@ -59,7 +73,18 @@ export const applicationsQuery = queryOptions({
   queryFn: () => request<Application[]>("applications"),
 });
 
+export const applyQuery = queryOptions({
+  queryKey: ["apply"],
+  queryFn: () => request<ApplyProgress | null>("apply"),
+  retry: false, // a server without application details does not offer this
+  refetchInterval: ({ state }) => (state.data && ["opening", "ready"].includes(state.data.step) ? 1500 : false),
+  refetchIntervalInBackground: true, // Chrome is in front while the form is open
+});
+
 export const api = {
+  openForm: (url: string, job_key?: string | null) => request<null>("apply", "POST", { url, job_key }),
+  confirmApplied: () => request<void>("apply/confirm", "POST"),
+  dismissApply: () => request<void>("apply", "DELETE"),
   trackMatch: (job_key: string, status: Status) =>
     request<Application>("applications", "POST", { job_key, status }),
   addApplication: (job: NewApplication) => request<Application>("applications", "POST", job),
