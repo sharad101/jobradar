@@ -1,0 +1,89 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, test, vi } from "vitest";
+import { App } from "./app";
+import type { Application, Match } from "./lib/api";
+import { blipPosition, companyName, filterMatches } from "./lib/jobs";
+
+const match = (key: string, title: string, profile: string): Match => ({
+  key, title, source: "lever", company: "acme-labs", location: "Remote, US", workplace: "remote", salary: "",
+  url: "https://example.com/job", posted_at: new Date().toISOString(), score: 80,
+  reasons: [{ text: "Entry-level title", points: 10 }], profiles: [profile],
+});
+const matches = [match("lever/1", "Help Desk Technician", "it"), match("lever/2", "Support Agent", "service")];
+
+let saved: Application[];
+let failWrites: boolean;
+
+beforeEach(() => {
+  saved = [];
+  failWrites = false;
+  history.replaceState(null, "", "/");
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (url.startsWith("/api/matches")) {
+      return Response.json({ last_fetched: null, profiles: { it: "IT support", service: "Customer service" }, matches });
+    }
+    if (init.method === "GET") return Response.json(saved);
+    if (failWrites) return new Response(null, { status: 500 });
+    const body = JSON.parse(init.body as string);
+    const event = { status: body.status ?? "saved", at: new Date().toISOString() };
+    const old = saved.find((a) => url.endsWith(`/${a.id}`));
+    const next = old
+      ? { ...old, ...body }
+      : { id: 1, job_key: body.job_key, title: "Help Desk Technician", company: "acme-labs", location: "", url: "https://example.com/job", notes: "", ...body, events: [event] };
+    saved = [next];
+    return Response.json(next);
+  });
+});
+
+function open() {
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><App /></QueryClientProvider>);
+  return userEvent.setup();
+}
+
+test("saving a match puts it on the applications board", async () => {
+  const user = open();
+  await user.click(await screen.findByRole("button", { name: "Save Help Desk Technician" }));
+  await waitFor(() => expect(saved).toMatchObject([{ job_key: "lever/1", status: "saved" }]));
+  await user.click(screen.getByRole("tab", { name: /Applications/ }));
+  expect(await screen.findByRole("button", { name: "Drag Help Desk Technician" })).toBeInTheDocument();
+});
+
+test("a change the server refuses is put back", async () => {
+  const user = open();
+  failWrites = true;
+  await user.click(await screen.findByRole("button", { name: "Hide Support Agent" }));
+  expect(await screen.findByText(/That change was not saved/)).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Hide Support Agent" })).toBeInTheDocument();
+});
+
+test("a note is saved even when the panel closes straight away", async () => {
+  const user = open();
+  await user.click(await screen.findByRole("button", { name: "Save Help Desk Technician" }));
+  await waitFor(() => expect(saved).toHaveLength(1));
+  await user.click(screen.getByRole("button", { name: "Help Desk Technician" }));
+  await user.type(await screen.findByLabelText("Notes"), "Call Monday");
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(saved[0].notes).toBe("Call Monday"));
+});
+
+test("the role filter is kept in the address", async () => {
+  const user = open();
+  await user.click(await screen.findByRole("button", { name: /IT support/ }));
+  expect(location.search).toBe("?role=it");
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Support Agent" })).not.toBeInTheDocument());
+});
+
+test("better scores sit closer to the centre, inside their own slice", () => {
+  const distance = (score: number) => { const { x, y } = blipPosition(score, 3, 1, 2); return Math.hypot(x, y); };
+  expect(distance(95)).toBeLessThan(distance(60));
+  expect(distance(0)).toBeLessThan(100);
+  for (let i = 0; i < 50; i++) expect(blipPosition(50, i, 1, 2).x).toBeLessThan(0);
+});
+
+test("search looks at every word and at the readable company name", () => {
+  expect(companyName("acme-labs")).toBe("Acme Labs");
+  expect(companyName("ACME, Inc.")).toBe("ACME, Inc.");
+  expect(filterMatches(matches, "all", "acme labs desk").map((m) => m.key)).toEqual(["lever/1"]);
+});

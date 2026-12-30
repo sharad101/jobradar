@@ -37,9 +37,9 @@ def client(tmp_path):
 
 def test_job_in_two_profiles_is_listed_once_and_best_comes_first(client):
     body = client.get("/api/matches").json()
-    assert [(m["id"], m["profiles"]) for m in body["matches"]] == [
-        ("lever/acme/both", ["it", "service"]),
-        ("lever/acme/old", ["service"]),
+    assert [(m["key"], m["profiles"]) for m in body["matches"]] == [
+        ("lever/both", ["it", "service"]),
+        ("lever/old", ["service"]),
     ]
     assert body["profiles"] == {"it": "IT support", "service": "service"}
     assert body["last_fetched"].startswith("2026-01-01")
@@ -54,3 +54,42 @@ def test_empty_database(tmp_path):
     client = TestClient(create_app(CONFIG, tmp_path / "new.db", tmp_path / "not-built"))
     body = client.get("/api/matches").json()
     assert (body["last_fetched"], body["matches"]) == (None, [])
+
+
+def test_tracking_a_match_keeps_its_details_and_history(client):
+    saved = client.post("/api/applications", json={"job_key": "lever/both", "status": "saved"}).json()
+    assert (saved["title"], saved["company"], saved["status"]) == ("IT Support Specialist", "acme", "saved")
+
+    again = client.post("/api/applications", json={"job_key": "lever/both", "status": "applied"}).json()
+    assert again["id"] == saved["id"]
+
+    changed = client.patch(f"/api/applications/{saved['id']}", json={"notes": "Call on Monday"}).json()
+    assert (changed["notes"], changed["status"]) == ("Call on Monday", "applied")
+    assert [e["status"] for e in changed["events"]] == ["saved", "applied"]
+    assert client.get("/api/applications").json() == [changed]
+
+
+def test_adding_a_job_by_hand(client):
+    job = {"title": "Support Agent", "company": "Example", "url": "https://example.com/job", "status": "applied"}
+    first = client.post("/api/applications", json=job).json()
+    second = client.post("/api/applications", json=job).json()
+    assert first["job_key"] is None and first["id"] != second["id"]
+    assert client.delete(f"/api/applications/{first['id']}").status_code == 204
+    assert [a["id"] for a in client.get("/api/applications").json()] == [second["id"]]
+
+
+@pytest.mark.parametrize("change", [{"url": "javascript:alert(1)"}, {"title": "  "}, {"status": "maybe"}])
+def test_bad_input_is_refused(client, change):
+    job = {"title": "Agent", "company": "Example", "url": "https://example.com/job", "status": "saved"}
+    assert client.post("/api/applications", json=job | change).status_code == 422
+    assert client.get("/api/applications").json() == []
+
+
+def test_unknown_ids_are_404(client):
+    assert client.post("/api/applications", json={"job_key": "lever/nope", "status": "saved"}).status_code == 404
+    assert client.patch("/api/applications/99", json={"status": "saved"}).status_code == 404
+    assert client.delete("/api/applications/99").status_code == 404
+
+
+def test_requests_through_another_domain_are_refused(client):
+    assert client.get("/api/applications", headers={"Host": "evil.example"}).status_code == 400

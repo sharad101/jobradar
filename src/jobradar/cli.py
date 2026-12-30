@@ -16,8 +16,8 @@ from jobradar.sources import SOURCES, SourceError, fetch_board
 
 
 def fetch(config: dict, conn, workers: int) -> int:
-    boards = [(source, board) for source, names in config["employers"].items() for board in names]
-    if unknown := set(config["employers"]) - set(SOURCES):
+    boards = [(source, board) for source, names in config["sources"].items() for board in names]
+    if unknown := set(config["sources"]) - set(SOURCES):
         sys.exit(f"Unknown source in config: {', '.join(sorted(unknown))}")
     now = datetime.now(UTC).isoformat()
     started = time.perf_counter()
@@ -55,8 +55,9 @@ def show(config: dict, conn, profile: str | None, days: int, limit: int) -> int:
         found = rank(jobs, titles, config["preferences"], now)
         print(f"\n== {name}: {len(found)} matches, showing {min(limit, len(found))} ==")
         for m in found[:limit]:
-            print(f"\n[{m.score}] {m.job.title} | {m.job.board} | {m.job.location or 'location not stated'}")
-            print(f"     {'; '.join(m.reasons)}")
+            print(f"\n[{m.score}] {m.job.title} | {m.job.company or m.job.board} | "
+                  f"{m.job.location or 'location not stated'}{' | ' + m.job.salary if m.job.salary else ''}")
+            print(f"     {'; '.join(f'{r.text} ({r.points:+})' if r.points else r.text for r in m.reasons)}")
             print(f"     {m.job.url}")
     return 0
 
@@ -77,6 +78,7 @@ def main() -> int:
     sys.stdout.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(prog="jobradar", description="Find jobs from employer job boards.")
     parser.add_argument("--config", default="config.toml")
+    parser.add_argument("--about-me", default="private/about-me.toml", help="your skills and dealbreakers")
     parser.add_argument("--db", default="data/jobradar.db")
     commands = parser.add_subparsers(dest="command", required=True)
     fetch_cmd = commands.add_parser("fetch", help="download current jobs")
@@ -90,10 +92,12 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        with open(args.config, "rb") as file:
-            config = tomllib.load(file)
-    except (OSError, tomllib.TOMLDecodeError) as exc:
-        parser.error(f"cannot read {args.config}: {exc}")
+        config = tomllib.loads(Path(args.config).read_text(encoding="utf-8"))
+        about_me = Path(args.about_me)
+        if about_me.is_file():
+            config["preferences"] |= tomllib.loads(about_me.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        parser.error(f"cannot read settings: {exc}")
 
     if args.command == "serve":
         return serve(config, args.db, args.port)

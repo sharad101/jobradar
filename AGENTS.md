@@ -5,8 +5,9 @@ in an interview, so prefer simple code and explain new concepts in plain words.
 
 - Read `docs/STATUS.md` first; update it when you finish something.
 - Run: `uv run jobradar fetch`, `uv run jobradar list`, `uv run jobradar serve`.
-- Test: `uv run pytest`. Page: `npm run build` in `web/` also checks its types.
+- Test: `uv run pytest`. Page, in `web/`: `npm test`, and `npm run build` also checks types.
 - To work on the page, run `uv run jobradar serve` and, in `web/`, `npm run dev`.
+- Try changes on invented data, not the owner's: `scripts/demo.py` explains how.
 - Run the tests before saying work is done. New logic needs a test.
 - Ask before adding a dependency, changing the architecture, or pushing.
 - Record big decisions in `docs/adr/`.
