@@ -1,5 +1,8 @@
 """SQLite storage. A job counts as open if its board's last successful fetch still listed it.
 
+A job with an expiry date is open until then instead. It comes from a search that only returns
+the newest jobs, so dropping off that list does not mean it closed.
+
 Applications keep their own copy of the job's details, so they survive the job closing.
 """
 
@@ -29,6 +32,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     posted_at TEXT NOT NULL,
     company TEXT NOT NULL DEFAULT '',
     salary TEXT NOT NULL DEFAULT '',
+    expires_at TEXT NOT NULL DEFAULT '',
     first_seen TEXT NOT NULL,
     last_seen TEXT NOT NULL,
     PRIMARY KEY (source, board, external_id)
@@ -63,7 +67,7 @@ def connect(path: str | Path) -> sqlite3.Connection:
     conn.executescript(SCHEMA)
     # Databases made before these columns existed.
     existing = {row["name"] for row in conn.execute("PRAGMA table_info(jobs)")}
-    for column in {"company", "salary"} - existing:
+    for column in {"company", "salary", "expires_at"} - existing:
         conn.execute(f"ALTER TABLE jobs ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
     return conn
 
@@ -81,7 +85,7 @@ def save_board(conn: sqlite3.Connection, source: str, board: str, jobs: list[Job
                     country = excluded.country, workplace = excluded.workplace,
                     url = excluded.url, description = excluded.description,
                     posted_at = excluded.posted_at, company = excluded.company,
-                    salary = excluded.salary, last_seen = excluded.last_seen""",
+                    salary = excluded.salary, expires_at = excluded.expires_at, last_seen = excluded.last_seen""",
             [asdict(job) | {"now": now} for job in jobs],
         )
         conn.execute(
@@ -92,6 +96,11 @@ def save_board(conn: sqlite3.Connection, source: str, board: str, jobs: list[Job
         return conn.execute(count, (source, board)).fetchone()[0] - before
 
 
+def board_times(conn: sqlite3.Connection) -> dict[tuple[str, str], str]:
+    """When each board last downloaded successfully."""
+    return {(r["source"], r["board"]): r["last_success"] for r in conn.execute("SELECT * FROM boards")}
+
+
 def last_fetched(conn: sqlite3.Connection) -> str | None:
     return conn.execute("SELECT MAX(last_success) FROM boards").fetchone()[0]
 
@@ -100,7 +109,9 @@ def open_jobs(conn: sqlite3.Connection, posted_since: str) -> list[Job]:
     rows = conn.execute(
         f"""SELECT {", ".join("jobs." + c for c in JOB_COLUMNS)}
             FROM jobs JOIN boards USING (source, board)
-            WHERE jobs.last_seen = boards.last_success AND posted_at >= ?
+            WHERE posted_at >= ? AND CASE expires_at
+                WHEN '' THEN jobs.last_seen = boards.last_success
+                ELSE expires_at > strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now') END
             GROUP BY source, external_id  -- one job can turn up in several searches
             """,
         (posted_since,),

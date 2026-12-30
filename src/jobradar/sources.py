@@ -32,6 +32,7 @@ class Job:
     posted_at: str  # ISO 8601, UTC
     company: str = ""  # only when one board lists many companies
     salary: str = ""
+    expires_at: str = ""  # only when the board says; ISO 8601, UTC
 
     @property
     def key(self) -> str:
@@ -152,6 +153,7 @@ def parse_himalayas(board: str, payload: dict) -> list[Job]:
             description=_html_to_text(item.get("description") or ""),
             salary=_salary(item),
             posted_at=_utc(datetime.fromtimestamp(item["pubDate"], UTC)),
+            expires_at=_utc(datetime.fromtimestamp(item["expiryDate"], UTC)) if item.get("expiryDate") else "",
         )
         for item in payload["jobs"]
         if (item.get("expiryDate") or now) >= now

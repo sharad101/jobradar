@@ -48,7 +48,7 @@ export function useSaveNotes() {
   return useApplicationMutation({
     send: ({ id, notes }: { id: number; notes: string }) => api.changeApplication(id, { notes }),
     preview: (list, { id, notes }) => list.map((a) => (a.id === id ? { ...a, notes } : a)),
-  }).mutate;
+  }).mutateAsync;
 }
 
 export function useAddApplication() {

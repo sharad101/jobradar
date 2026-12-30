@@ -99,6 +99,7 @@ def test_himalayas_reads_pages_until_one_is_empty():
                        httpx.Response(200, json=EXPIRED))
     [job] = fetch_board(responses, "himalayas", "help desk")
     assert (job.company, job.salary) == ("Acme", "$18.50–$24 / hour")
+    assert job.expires_at == "2100-01-01T00:00:00+00:00"
     assert job.key == "himalayas/https://example.com/h/1"
     assert job.url.endswith("?utm_source=api")
 

@@ -34,7 +34,7 @@ Updated 2026-12-29.
 
 ## Next
 
-1. Put it online with [these steps](DEPLOY.md).
+1. Choose a free host. Fly.io was ruled out because it costs money.
 2. Job alerts from LinkedIn and Indeed, read from email.
 3. Paste a job link: check the fit and prepare the application. The owner presses submit.
 4. HiringCafe searches, once their rules for apps are confirmed.

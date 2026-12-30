@@ -85,7 +85,8 @@ function JobDetails({ match, application }: JobView) {
           <Select value={application?.status ?? ""} onValueChange={(status) => setStatus({ match, application, status: status as Status })}>
             <SelectTrigger aria-label="Status" className="min-w-36 data-[size=default]:h-9"><SelectValue placeholder="Not tracked" /></SelectTrigger>
             <SelectContent>
-              {[...BOARD_STATUSES, "hidden" as const].map((status) => (
+              {/* Hidden jobs are listed under Matches, so a job that is not there could not be found again. */}
+              {[...BOARD_STATUSES, ...(match ? ["hidden" as const] : [])].map((status) => (
                 <SelectItem key={status} value={status}>{STATUS_LABEL[status]}</SelectItem>
               ))}
             </SelectContent>
