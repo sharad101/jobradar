@@ -18,10 +18,11 @@ from jobradar.ranking import rank
 from jobradar.sources import SOURCES, SourceError, fetch_board
 
 
-def fetch(config: dict, conn, workers: int) -> int:
-    boards = [(source, board) for source, names in config["sources"].items() for board in names]
-    if unknown := set(config["sources"]) - set(SOURCES):
-        sys.exit(f"Unknown source in config: {', '.join(sorted(unknown))}")
+def all_boards(config: dict) -> list[tuple[str, str]]:
+    return [(source, board) for source, names in config["sources"].items() for board in names]
+
+
+def fetch(boards: list[tuple[str, str]], conn, workers: int) -> int:
     now = datetime.now(UTC).isoformat()
     started = time.perf_counter()
     total = new = failed = 0
@@ -65,18 +66,26 @@ def show(config: dict, conn, profile: str | None, days: int, limit: int) -> int:
     return 0
 
 
+def fetch_due(config: dict, db_path: str, hours: int) -> None:
+    """Download only the boards whose last success is older than this, so a failed one is retried."""
+    conn = db.connect(db_path)
+    try:
+        times = db.board_times(conn)
+        cutoff = datetime.now(UTC) - timedelta(hours=hours)
+        due = [b for b in all_boards(config) if b not in times or datetime.fromisoformat(times[b]) < cutoff]
+        if due:
+            fetch(due, conn, workers=4)
+    finally:
+        conn.close()
+
+
 def keep_fresh(config: dict, db_path: str, hours: int) -> None:
-    """Download jobs whenever the last download is older than this. Checks once an hour."""
+    """Check once an hour for boards to download."""
     while True:
-        conn = db.connect(db_path)
         try:
-            last = db.last_fetched(conn)
-            if not last or datetime.now(UTC) - datetime.fromisoformat(last) > timedelta(hours=hours):
-                fetch(config, conn, workers=4)
+            fetch_due(config, db_path, hours)
         except Exception as exc:  # one bad download must not stop the next one
             print(f"Download failed: {exc!r}", file=sys.stderr)
-        finally:
-            conn.close()
         time.sleep(3600)
 
 
@@ -142,6 +151,8 @@ def main() -> int:
             applier = Applier(read_applicant(applicant), args.db, applicant.with_name("answers.json"))
     except (OSError, ValueError) as exc:
         parser.error(f"cannot read settings: {exc}")
+    if unknown := set(config["sources"]) - set(SOURCES):
+        parser.error(f"unknown source in {args.config}: {', '.join(sorted(unknown))}")
 
     if args.command == "serve":
         return serve(config, args.db, args.host, args.port, args.fetch_hours, applier)
@@ -149,7 +160,7 @@ def main() -> int:
     conn = db.connect(args.db)
     try:
         if args.command == "fetch":
-            return fetch(config, conn, args.workers)
+            return fetch(all_boards(config), conn, args.workers)
         if args.profile and args.profile not in config["profiles"]:
             parser.error(f"unknown profile; choose from {', '.join(config['profiles'])}")
         return show(config, conn, args.profile, args.days, args.limit)

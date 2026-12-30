@@ -32,6 +32,15 @@ def test_job_closes_only_when_its_own_board_stops_listing_it():
     assert {j.board for j in db.open_jobs(conn, "2026-01-01")} == {"other"}
 
 
+def test_job_with_an_expiry_date_stays_open_until_then():
+    conn = db.connect(":memory:")
+    current = replace(JOB, expires_at="2100-01-01T00:00:00+00:00")
+    expired = replace(JOB, external_id="2", expires_at="2026-01-09T00:00:00+00:00")
+    db.save_board(conn, "lever", "acme", [current, expired], "t1")
+    db.save_board(conn, "lever", "acme", [], "t2")  # newer jobs pushed both off the list
+    assert [j.external_id for j in db.open_jobs(conn, "2026-01-01")] == ["1"]
+
+
 @pytest.mark.parametrize("location, country, workplace, fits", [
     ("Remote - US", "", "remote", True),
     ("Remote, Austin, TX", "", "remote", True),
@@ -52,6 +61,12 @@ def test_location(location, country, workplace, fits):
 @pytest.mark.parametrize("text, years", [
     ("3-5 years of customer experience", 3),
     ("2+ years experience, and 4 years of Linux experience", 4),
+    ("Four years of support experience", 4),
+    ("Minimum four year's experience", 4),
+    ("two (2) years of experience", 2),
+    ("one to three years of experience", 1),
+    ("A 2-year track record of experience", 2),
+    ("Twenty-one years of experience", None),
     ("Our 30 years of industry experience", None),
     ("Benefits after 1 year", None),
 ])
@@ -96,7 +111,8 @@ def test_older_database_gets_the_new_columns(tmp_path):
     path = tmp_path / "old.db"
     old = db.sqlite3.connect(path)
     old.executescript(db.SCHEMA.replace("    company TEXT NOT NULL DEFAULT '',\n", "", 1)
-                      .replace("    salary TEXT NOT NULL DEFAULT '',\n", ""))
+                      .replace("    salary TEXT NOT NULL DEFAULT '',\n", "")
+                      .replace("    expires_at TEXT NOT NULL DEFAULT '',\n", ""))
     old.close()
     conn = db.connect(path)
     assert db.save_board(conn, "lever", "acme", [JOB], "t1") == 1

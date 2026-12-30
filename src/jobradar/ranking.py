@@ -27,7 +27,12 @@ OPEN_TO_US = re.compile(
     rf"(?i:\b(?:United States|North America|Americas|Global|Worldwide|Anywhere|{STATES})\b)"
 )
 ENTRY_LEVEL = re.compile(r"(?i:\b(?:junior|jr|entry[- ]level|associate|trainee|tier 1|level 1|l1)\b)|\bI$")
-YEARS = re.compile(r"(\d{1,2})\s*(?:\+|(?:-|–|to)\s*\d{1,2}\+?)?\s*(?:years?|yrs?)\b.{0,60}?\bexperience", re.I)
+NUMBER_WORDS = "one two three four five six seven eight nine ten eleven twelve".split()
+_NUMBER = rf"\d{{1,2}}|(?<![\w-])(?:{'|'.join(NUMBER_WORDS)})\b"
+# Also reads "four years", "two (2) years", "one to three years" and "2-year".
+YEARS = re.compile(
+    rf"({_NUMBER})\s*(?:\(\d+\+?\)\s*)?(?:\+|(?:-|–|to)\s*(?:{_NUMBER}|{'|'.join(NUMBER_WORDS)})\+?)?"
+    r"[\s-]*(?:years?|yrs?)\b.{0,60}?\bexperience", re.I)
 
 
 @dataclass(frozen=True)
@@ -50,8 +55,9 @@ def _find(phrases: list[str], text: str) -> str | None:
 
 def years_required(description: str) -> int | None:
     # Over 15 is nearly always the company talking about itself.
-    years = [n for n in map(int, YEARS.findall(description)) if n <= 15]
-    return max(years, default=None)
+    found = [n.lower() for n in YEARS.findall(description)]
+    years = [int(n) if n.isdigit() else NUMBER_WORDS.index(n) + 1 for n in found]
+    return max((n for n in years if n <= 15), default=None)
 
 
 def location_fit(job: Job, local_places: list[str]) -> str | None:

@@ -17,11 +17,13 @@ const matches = [match("lever/1", "Help Desk Technician", "it"), match("lever/2"
 let saved: Application[];
 let failWrites: boolean;
 let progress: ApplyProgress | null;
+let refused: number;
 
 beforeEach(() => {
   saved = [];
   failWrites = false;
   progress = null;
+  refused = 0;
   history.replaceState(null, "", "/");
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     if (url.startsWith("/api/matches")) {
@@ -34,7 +36,10 @@ beforeEach(() => {
       return Response.json(progress);
     }
     if (init.method === "GET") return Response.json(saved);
-    if (failWrites) return new Response(null, { status: 500 });
+    if (failWrites) {
+      refused++;
+      return new Response(null, { status: 500 });
+    }
     const body = JSON.parse(init.body as string);
     const event = { status: body.status ?? "saved", at: new Date().toISOString() };
     const old = saved.find((a) => url.endsWith(`/${a.id}`));
@@ -86,6 +91,36 @@ test("applying opens the form and lists what is left to answer", async () => {
   await user.click(screen.getByRole("button", { name: "Support Agent" }));
   expect(await screen.findByRole("link", { name: /View job/ })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Apply" })).not.toBeInTheDocument();
+});
+
+test("a note the server refused is sent again when the panel closes", async () => {
+  const user = open();
+  await user.click(await screen.findByRole("button", { name: "Save Help Desk Technician" }));
+  await waitFor(() => expect(saved).toHaveLength(1));
+  await user.click(screen.getByRole("button", { name: "Help Desk Technician" }));
+  failWrites = true;
+  await user.type(await screen.findByLabelText("Notes"), "Call Monday");
+  await waitFor(() => expect(refused).toBe(1), { timeout: 3000 });
+  failWrites = false;
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(saved[0].notes).toBe("Call Monday"));
+});
+
+test("only a job listed in Matches can be hidden", async () => {
+  const event = { status: "saved" as const, at: new Date().toISOString() };
+  saved = [{ id: 1, job_key: null, title: "Added by hand", company: "Acme", location: "", url: "https://example.com", status: "saved", notes: "", events: [event], form_url: null }];
+  const user = open();
+  const statuses = async (job: string) => {
+    await user.click(await screen.findByRole("button", { name: job }));
+    (await screen.findByRole("combobox", { name: "Status" })).focus();
+    await user.keyboard("{Enter}");
+    const names = (await screen.findAllByRole("option")).map((o) => o.textContent);
+    await user.keyboard("{Escape}{Escape}");
+    return names;
+  };
+  expect(await statuses("Help Desk Technician")).toContain("Hidden");
+  await user.click(await screen.findByRole("tab", { name: /Applications/ }));
+  expect(await statuses("Added by hand")).not.toContain("Hidden");
 });
 
 test("the role filter is kept in the address", async () => {

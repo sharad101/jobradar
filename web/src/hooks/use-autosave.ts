@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useRef } from "react";
 
-/** Calls `save` once typing pauses, and right away if the field closes first. */
-export function useAutosave(value: string, save: (value: string) => void, delay = 600) {
-  const saved = useRef(value);
+/**
+ * Calls `save` once typing pauses, and right away if the field closes first.
+ * A save that fails is sent again at the next change, or when the field closes.
+ */
+export function useAutosave(value: string, save: (value: string) => Promise<unknown>, delay = 600) {
+  const saved = useRef(value); // what the server has confirmed
+  const sent = useRef(value);
   const latest = useRef({ value, save });
 
   useEffect(() => {
@@ -10,9 +14,13 @@ export function useAutosave(value: string, save: (value: string) => void, delay 
   }, [value, save]);
 
   const flush = useCallback(() => {
-    if (latest.current.value === saved.current) return;
-    saved.current = latest.current.value;
-    latest.current.save(latest.current.value);
+    const { value, save } = latest.current;
+    if (value === sent.current) return;
+    sent.current = value;
+    save(value).then(
+      () => { saved.current = value; },
+      () => { if (sent.current === value) sent.current = saved.current; },
+    );
   }, []);
 
   useEffect(() => {

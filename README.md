@@ -15,7 +15,7 @@ ones you apply to. Every score says how it was reached.
 
 The jobs pictured are invented.
 
-**Status:** runs on your own computer, or [online behind a password](docs/DEPLOY.md). See [docs/STATUS.md](docs/STATUS.md).
+**Status:** runs on your own computer. See [docs/STATUS.md](docs/STATUS.md).
 
 ## Try it
 
